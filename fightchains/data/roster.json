@@ -6,7 +6,12 @@
       "name": "Kushti / Pehlwani",
       "group": "grappling",
       "cohort": "wrestler",
-      "foundation": ["td", "top_exit", "bottom_exit", "rev"],
+      "foundation": [
+        "td",
+        "top_exit",
+        "bottom_exit",
+        "rev"
+      ],
       "pin": true,
       "shrink": [],
       "lock_step": false,
@@ -18,7 +23,13 @@
       "name": "Freestyle wrestling",
       "group": "grappling",
       "cohort": "wrestler",
-      "foundation": ["td", "td_vuln", "top_exit", "bottom_exit", "rev"],
+      "foundation": [
+        "td",
+        "td_vuln",
+        "top_exit",
+        "bottom_exit",
+        "rev"
+      ],
       "pin": false,
       "shrink": [],
       "lock_step": false,
@@ -30,7 +41,12 @@
       "name": "Judo",
       "group": "grappling",
       "cohort": "judoka",
-      "foundation": ["td", "clinch_share", "top_exit", "rev"],
+      "foundation": [
+        "td",
+        "clinch_share",
+        "top_exit",
+        "rev"
+      ],
       "pin": false,
       "shrink": [],
       "lock_step": false,
@@ -42,7 +58,12 @@
       "name": "Boxing",
       "group": "striking",
       "cohort": "striker",
-      "foundation": ["land_stand", "ko_stand", "absorb_stand", "ko_stand_vuln"],
+      "foundation": [
+        "land_stand",
+        "ko_stand",
+        "absorb_stand",
+        "ko_stand_vuln"
+      ],
       "pin": false,
       "shrink": [],
       "lock_step": false,
@@ -55,7 +76,12 @@
       "name": "Kickboxing",
       "group": "striking",
       "cohort": "striker",
-      "foundation": ["land_stand", "ko_stand", "absorb_stand", "ko_stand_vuln"],
+      "foundation": [
+        "land_stand",
+        "ko_stand",
+        "absorb_stand",
+        "ko_stand_vuln"
+      ],
       "pin": false,
       "shrink": [],
       "lock_step": false,
@@ -68,9 +94,16 @@
       "name": "Kalaripayattu",
       "group": "traditional",
       "cohort": "striker",
-      "foundation": ["land_stand", "ko_stand"],
+      "foundation": [
+        "land_stand",
+        "ko_stand"
+      ],
       "pin": false,
-      "shrink": ["land_stand", "ko_stand", "absorb_stand"],
+      "shrink": [
+        "land_stand",
+        "ko_stand",
+        "absorb_stand"
+      ],
       "lock_step": true,
       "blurb": "Empty-hand kalari. Striking is a shrunk step toward UFC strikers, because those years were not in gloves. Locks add a small submission step, still inside the striker-first range. Weapons stay outside the cage.",
       "gap": "No UFC-comparable kalari bout log. The shrink is the admission that this mapping is inferred."
@@ -80,9 +113,16 @@
       "name": "Silambam",
       "group": "traditional",
       "cohort": "range",
-      "foundation": ["clinch_share"],
+      "foundation": [
+        "clinch_share"
+      ],
       "pin": false,
-      "shrink": ["land_stand", "ko_stand", "td", "clinch_share"],
+      "shrink": [
+        "land_stand",
+        "ko_stand",
+        "td",
+        "clinch_share"
+      ],
       "lock_step": false,
       "range_bias": true,
       "blurb": "The stick does not enter the octagon. What remains is distance and footwork, taken from range-first UFC fighters and then shrunk. Boxing, wrestling, and submissions on the card are that cohort's camp skills, not silambam.",
@@ -99,7 +139,8 @@
       "division": "Featherweight",
       "born": 1983,
       "source": "https://en.wikipedia.org/wiki/Sushil_Kumar_(wrestler)",
-      "source_label": "Wikipedia"
+      "source_label": "Wikipedia",
+      "photo": "img/athletes/sushil-kumar.png"
     },
     {
       "id": "bajrang-punia",
@@ -110,7 +151,8 @@
       "division": "Featherweight",
       "born": 1994,
       "source": "https://en.wikipedia.org/wiki/Bajrang_Punia",
-      "source_label": "Wikipedia"
+      "source_label": "Wikipedia",
+      "photo": "img/athletes/bajrang-punia.jpg"
     },
     {
       "id": "aman-sehrawat",
@@ -121,7 +163,8 @@
       "division": "Flyweight",
       "born": 2003,
       "source": "https://en.wikipedia.org/wiki/Aman_Sehrawat",
-      "source_label": "Wikipedia"
+      "source_label": "Wikipedia",
+      "photo": "img/athletes/aman-sehrawat.jpg"
     },
     {
       "id": "vinesh-phogat",
@@ -132,7 +175,8 @@
       "division": "Women's Strawweight",
       "born": 1994,
       "source": "https://en.wikipedia.org/wiki/Vinesh_Phogat",
-      "source_label": "Wikipedia"
+      "source_label": "Wikipedia",
+      "photo": "img/athletes/vinesh-phogat.jpg"
     },
     {
       "id": "sakshi-malik",
@@ -143,7 +187,8 @@
       "division": "Women's Bantamweight",
       "born": 1992,
       "source": "https://en.wikipedia.org/wiki/Sakshi_Malik",
-      "source_label": "Wikipedia"
+      "source_label": "Wikipedia",
+      "photo": "img/athletes/sakshi-malik.jpg"
     },
     {
       "id": "antim-panghal",
@@ -154,7 +199,8 @@
       "division": "Women's Flyweight",
       "born": 2004,
       "source": "https://en.wikipedia.org/wiki/Antim_Panghal",
-      "source_label": "Wikipedia"
+      "source_label": "Wikipedia",
+      "photo": "img/athletes/antim-panghal.jpg"
     },
     {
       "id": "amit-panghal",
@@ -165,7 +211,8 @@
       "division": "Flyweight",
       "born": 1995,
       "source": "https://en.wikipedia.org/wiki/Amit_Panghal",
-      "source_label": "Wikipedia"
+      "source_label": "Wikipedia",
+      "photo": "img/athletes/amit-panghal.jpg"
     },
     {
       "id": "nikhat-zareen",
@@ -176,7 +223,8 @@
       "division": "Women's Strawweight",
       "born": 1996,
       "source": "https://en.wikipedia.org/wiki/Nikhat_Zareen",
-      "source_label": "Wikipedia"
+      "source_label": "Wikipedia",
+      "photo": "img/athletes/nikhat-zareen.jpg"
     },
     {
       "id": "lovlina-borgohain",
@@ -187,7 +235,8 @@
       "division": "Women's Bantamweight",
       "born": 1997,
       "source": "https://en.wikipedia.org/wiki/Lovlina_Borgohain",
-      "source_label": "Wikipedia"
+      "source_label": "Wikipedia",
+      "photo": "img/athletes/lovlina-borgohain.jpg"
     },
     {
       "id": "avtar-singh",
@@ -209,7 +258,8 @@
       "division": "Women's Bantamweight",
       "born": 1998,
       "source": "https://en.wikipedia.org/wiki/Tulika_Maan",
-      "source_label": "Wikipedia"
+      "source_label": "Wikipedia",
+      "photo": "img/athletes/tulika-maan.jpg"
     }
   ]
 }

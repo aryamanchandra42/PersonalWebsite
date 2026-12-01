@@ -12,7 +12,7 @@
   var ui = {
     division: null, a: null, b: null, rounds: 3, speed: 1, pred: null, live: null
   };
-  var sim = null, figA, figB, queue = [], rafOn = false, timer = null;
+  var sim = null, figA, figB, stage = null, queue = [], timer = null;
   var rng = { seed: 1 }, lastFight = null, watchingAgain = false;
 
   function $(id) { return document.getElementById(id); }
@@ -21,6 +21,11 @@
     if (f && (f.prospect || f.synthetic)) return name.replace(/ archetype$/, '').replace(/^Typical /, '');
     var p = name.split(' ');
     return p.length > 1 ? p.slice(1).join(' ') : name;
+  }
+  function hudName(name) {
+    var s = last(name);
+    var slash = s.indexOf(' / ');
+    return slash > 0 ? s.slice(0, slash) : s;
   }
   function pct(x) { return Math.round(x * 100) + '%'; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -252,7 +257,17 @@
     var rateRows = keys.map(function (k) { return [k[1], A.rates[k[0]], B.rates[k[0]], L.rates[k[0]] || '']; });
     var qRows = Q.map(function (row, i) { return [names[i]].concat(row); });
     var s = o.split;
+    var parts = [
+      ['ako', s.aKo, 'A KO'], ['asub', s.aSub, 'A sub'], ['adec', s.aDec, 'A cards'],
+      ['bdec', s.bDec, 'B cards'], ['bsub', s.bSub, 'B sub'], ['bko', s.bKo, 'B KO']
+    ];
+    var split = '<div class="splitbar" role="img" aria-label="How the fight is likely to end">' +
+      parts.map(function (p) { return '<i class="' + p[0] + '" style="width:' + (p[1] * 100) + '%"></i>'; }).join('') +
+      '</div><ul class="splitkey">' +
+      parts.map(function (p) { return '<li><i class="' + p[0] + '"></i>' + p[2] + ' ' + pct(p[1]) + '</li>'; }).join('') +
+      '</ul>';
     box.innerHTML =
+      split +
       '<p><strong>' + esc(A.name) + '</strong> vs <strong>' + esc(B.name) + '</strong> &middot; ' + ui.rounds + ' rounds. ' +
       'Raw chain \\(p_A=' + fmt(o.raw, 3) + '\\); after the logit shrink \\(\\alpha=' + fmt(L.stack[0], 3) + '\\), \\(p_A=' + fmt(o.pA, 3) + '\\). ' +
       'Decision share \\(\\sigma(z)=' + fmt(o.judgesA, 3) + '\\). Finish mass \\(1-d=' + fmt(1 - o.dec, 3) + '\\).</p>' +
@@ -274,10 +289,30 @@
 
   // ---------- arena ----------
   function buildArena() {
+    var A3 = window.FightArena3D;
+    if (A3 && A3.supported()) {
+      try {
+        stage = new A3.Stage($('arena-3d'));
+        figA = new A3.Figure(stage, { face: 1, shorts: '#2560d8', trim: '#9cc0ff', glove: '#1c1d22', skin: '#c6865a', hair: '#1a1410', x: -X_DIST });
+        figB = new A3.Figure(stage, { face: -1, shorts: '#d1232f', trim: '#ffb0b0', glove: '#2a1f22', skin: '#a86f4b', hair: '#2a1d14', beard: true, x: X_DIST });
+        stage.setTheme();
+        return;
+      } catch (err) {
+        console.warn('3D arena unavailable, using the 2D figures', err);
+        stage = null;
+        $('arena-3d').innerHTML = '';
+      }
+    }
+    $('arena-3d').hidden = true;
+    $('arena-svg').hidden = false;
     var g = $('fighters');
-    figA = new F.Figure(g, { face: 1, color: '#2f6fd4', dark: '#163a8c', glove: '#c41e3a', x: -X_DIST });
-    figB = new F.Figure(g, { face: -1, color: '#d62828', dark: '#8b1515', glove: '#c41e3a', x: X_DIST });
+    figA = new F.Figure(g, { face: 1, color: '#2f6fd4', dark: '#163a8c', glove: '#1c1d22', x: -X_DIST });
+    figB = new F.Figure(g, { face: -1, color: '#d62828', dark: '#8b1515', glove: '#1c1d22', x: X_DIST });
   }
+
+  function showTab(id) { if (window.FightTabs) window.FightTabs.show(id); }
+
+  window.addEventListener('themechange', function () { if (stage) stage.setTheme(); });
 
   function now() { return performance.now(); }
   function later(ms, fn) { queue.push({ at: now() + ms / ui.speed, fn: fn }); }
@@ -289,6 +324,7 @@
       if (queue[i].at <= t) { var job = queue.splice(i, 1)[0]; i--; job.fn(); }
     }
     figA.update(t); figB.update(t);
+    if (stage && document.body.dataset.tab === 'fight') stage.render(t);
     requestAnimationFrame(loop);
   }
 
@@ -296,11 +332,13 @@
     clearTimeout(timer);
     queue = [];
     sim = { state: C.DIST, t: 0, playing: false, done: false, log: [], hp: { A: 100, B: 100 } };
+    busyUntil = 0;
+    if (stage) stage.clearMarks();
     var A = byName[ui.a], B = byName[ui.b];
     setHp('A', 100, { snap: true });
     setHp('B', 100, { snap: true });
     setFace('face-a', A); setFace('face-b', B);
-    $('hud-a').textContent = A.name; $('hud-b').textContent = B.name;
+    $('hud-a').textContent = hudName(A.name); $('hud-b').textContent = hudName(B.name);
     $('hud-a-rec').textContent = A.record[0] + '-' + A.record[1];
     $('hud-b-rec').textContent = B.record[0] + '-' + B.record[1];
     $('live-a-label').textContent = last(A.name) + ' finishes';
@@ -334,7 +372,7 @@
     lastFight.events = [];
     resetSim();
     play();
-    document.getElementById('arena').scrollIntoView({ behavior: 'smooth' });
+    showTab('fight');
   }
   function play() {
     if (sim.done) return;
@@ -387,6 +425,8 @@
     if (!sim || !sim.hp) return;
     var next = Math.max(opts.floor != null ? opts.floor : 0, Math.min(100, value));
     sim.hp[who] = next;
+    var fig = who === 'A' ? figA : figB;
+    if (fig && fig.setCondition) fig.setCondition(next / 100);
     var id = who.toLowerCase();
     var fill = $('hp-' + id), ghost = $('hp-ghost-' + id), wrap = $('hp-wrap-' + id);
     if (!fill) return;
@@ -479,7 +519,7 @@
       return;
     }
     updateLive();
-    schedule(extra);
+    schedule(Math.max(extra, (busyUntil - now()) * ui.speed - STEP_MS));
   }
 
   // Fighter positions for each state.
@@ -491,42 +531,21 @@
   }
 
   function idlePose(f) {
-    if (guardPose(f) === 'wrestleStance') return rand() < 0.35 ? 'bounce' : 'wrestleStance';
-    return rand() < 0.45 ? 'bounce' : 'stance';
+    if (guardPose(f) === 'wrestleStance') return 'wrestleStance';
+    return 'stance';
   }
 
-  function weigh(bag, name, w) {
-    var n = Math.max(0, Math.round(w));
-    for (var i = 0; i < n; i++) bag.push(name);
+  function hpOf(name) {
+    if (!sim || !sim.hp) return null;
+    var self = name === ui.a ? sim.hp.A : sim.hp.B;
+    var opp = name === ui.a ? sim.hp.B : sim.hp.A;
+    return { self: self, opp: opp };
   }
 
-  function pickMove(fighter, state) {
-    var s = (fighter && fighter.strengths) || {};
-    var st = (fighter && fighter.style) || {};
-    var strike = s.striking || 0.5, power = s.power || 0.5, wrestle = s.wrestling || 0.5;
-    var sub = s.submissions || 0.5, dist = st.distance || 0.4, clinch = st.clinch || 0;
-    var bag = [];
-    if (state === C.CLINCH) {
-      weigh(bag, 'knee', 2 + strike * 3);
-      weigh(bag, 'elbow', 2 + power * 3);
-      weigh(bag, 'cross', 1 + strike * 2);
-      if (wrestle > 0.55 || clinch > 0.15) { weigh(bag, 'throw', 2 + wrestle * 3); weigh(bag, 'trip', 1 + wrestle * 2); }
-      if (sub > 0.6) weigh(bag, 'trip', 2);
-    } else {
-      weigh(bag, 'jab', 3 + strike * 4);
-      weigh(bag, 'cross', 1 + power * 3);
-      weigh(bag, 'hook', 1 + power * 2);
-      weigh(bag, 'uppercut', power * 3);
-      weigh(bag, 'overhand', power * 2);
-      var kicks = 1 + (dist + strike) * 2;
-      weigh(bag, 'teep', kicks);
-      weigh(bag, 'lowkick', kicks + 1);
-      weigh(bag, 'bodykick', Math.max(1, kicks - 0.5));
-      weigh(bag, 'calf', dist * 2);
-      weigh(bag, 'kick', power * 2);
-      if (wrestle > 0.62) weigh(bag, 'level', 2 + wrestle * 3);
-    }
-    return bag.length ? bag[Math.floor(rand() * bag.length)] : 'jab';
+  function pickMove(fighter, opp, state) {
+    var pos = state === C.CLINCH ? 'clinch' : 'dist';
+    if (window.FightPolicy) return window.FightPolicy.sample(fighter, opp, pos, rand, hpOf(fighter && fighter.name));
+    return 'jab';
   }
 
   function isKick(move) {
@@ -541,19 +560,20 @@
     }[move] || move;
   }
 
-  function placeFor(state, ms) {
+  function placeFor(state, ms, opts) {
     var t = now(), d = dur(ms);
+    opts = opts || {};
     if (state === C.DIST) {
-      var drift = (rand() - 0.5) * 24;
       var A = byName[ui.a], B = byName[ui.b];
-      figA.set(idlePose(A), d, -X_DIST + drift, t);
-      figB.set(idlePose(B), d, X_DIST + drift, t);
+      // Hold fixed range — no X jitter (that was making legs twitch between poses).
+      figA.set(idlePose(A), d, -X_DIST, t);
+      figB.set(idlePose(B), d, X_DIST, t);
     } else if (state === C.CLINCH) {
       figA.set('clinch', d, -X_CLINCH, t); figB.set('clinch', d, X_CLINCH, t);
     } else if (state === C.A_TOP) {
-      figA.set('top', d, -X_GROUND, t); figB.set('bottom', d, X_GROUND, t);
+      figA.set(opts.mount ? 'mount' : 'top', d, -X_GROUND, t); figB.set('bottom', d, X_GROUND, t);
     } else if (state === C.B_TOP) {
-      figB.set('top', d, X_GROUND, t); figA.set('bottom', d, -X_GROUND, t);
+      figB.set(opts.mount ? 'mount' : 'top', d, X_GROUND, t); figA.set('bottom', d, -X_GROUND, t);
     }
   }
 
@@ -564,7 +584,7 @@
   }
 
   function ambient(state) {
-    var A = byName[ui.a], B = byName[ui.b], t;
+    var A = byName[ui.a], B = byName[ui.b];
     if (state === C.DIST || state === C.CLINCH) {
       var pa = strikeRate(A.rates, B.rates, 'stand'), pb = strikeRate(B.rates, A.rates, 'stand');
       var order = rand() < 0.5 ? [['A', pa], ['B', pb]] : [['B', pb], ['A', pa]];
@@ -572,132 +592,185 @@
       order.forEach(function (o, i) {
         if (acted) return;
         var u = rand();
-        if (u < o[1]) { acted = true; later(i * 80, function () { strike(o[0], state, true); }); }
-        else if (u < o[1] + 0.22) { acted = true; later(i * 80, function () { strike(o[0], state, false); }); }
+        if (u < o[1]) { acted = true; strike(o[0], state, true, i * 80); }
+        else if (u < o[1] + 0.14) { acted = true; strike(o[0], state, false, i * 80); }
       });
-      if (!acted && state === C.DIST) placeFor(C.DIST, STEP_MS * 0.9);
+      if (!acted && state === C.DIST) placeFor(C.DIST, STEP_MS * 1.8);
       if (state === C.DIST) setPhase('Trading at range');
       else setPhase('Clinch against the fence');
     } else {
       var top = state === C.A_TOP ? 'A' : 'B';
       var T = top === 'A' ? A : B, Bt = top === 'A' ? B : A;
       var p = strikeRate(T.rates, Bt.rates, 'ground');
-      if (rand() < p * 1.6) groundStrike(top);
-      else if (rand() < 0.55) groundWork(top);
+      var topHp = hpOf(T.name);
+      var choice = window.FightPolicy ? window.FightPolicy.distribution(T, Bt, 'top', topHp) : null;
+      if (rand() < p * 1.35) groundStrike(top, choice ? window.FightPolicy.pick(choice, rand, ['elbow', 'punch']) : null);
+      else if (rand() < 0.4) groundWork(top, choice ? window.FightPolicy.pick(choice, rand, ['pass', 'sub']) : null);
+      else placeFor(state, STEP_MS * 1.5);
       setPhase(last(T.name) + ' in control on top');
     }
   }
 
-  function strike(who, state, landed) {
+  var LUNGE = {
+    jab: 16, cross: 26, hook: 18, overhand: 22, uppercut: 20, kick: 10,
+    teep: 14, lowkick: 8, bodykick: 10, calf: 6, elbow: 4, level: 20, throw: 8, trip: 6
+  };
+  var PUNCH_MS = {
+    jab: 120, cross: 150, hook: 140, overhand: 160, uppercut: 150, kick: 200,
+    teep: 170, lowkick: 180, bodykick: 190, calf: 160, elbow: 110, knee: 140,
+    level: 180, throw: 200, trip: 180
+  };
+  var COMBOS = {
+    jab: [['cross'], ['cross', 'hook'], ['jab', 'cross'], ['cross', 'lowkick']],
+    cross: [['hook'], ['hook', 'cross'], ['bodykick']],
+    hook: [['cross'], ['uppercut', 'hook']],
+    uppercut: [['hook']],
+    lowkick: [['cross']]
+  };
+  var busyUntil = 0;
+
+  function strike(who, state, landed, delay) {
     var me = who === 'A' ? figA : figB, them = who === 'A' ? figB : figA;
     var atk = byName[who === 'A' ? ui.a : ui.b], def = byName[who === 'A' ? ui.b : ui.a];
-    var t = now();
+    var victim = who === 'A' ? 'B' : 'A';
     var base = state === C.CLINCH ? 'clinch' : guardPose(atk);
     var theirBase = state === C.CLINCH ? 'clinch' : guardPose(def);
-    var move = pickMove(atk, state);
     var dir = who === 'A' ? 1 : -1;
-    var lunge = state === C.CLINCH ? 0 : ({
-      jab: 16, cross: 26, hook: 18, overhand: 22, uppercut: 20, kick: 10,
-      teep: 14, lowkick: 8, bodykick: 10, calf: 6, elbow: 4, level: 20, throw: 8, trip: 6
-    }[move] || 12);
-    var meX = state === C.CLINCH ? -dir * X_CLINCH : -dir * X_DIST + dir * lunge;
-    var punchMs = {
-      jab: 120, cross: 150, hook: 140, overhand: 160, uppercut: 150, kick: 200,
-      teep: 170, lowkick: 180, bodykick: 190, calf: 160, elbow: 110, knee: 140,
-      level: 180, throw: 200, trip: 180
-    }[move] || 140;
     var homeX = state === C.DIST ? -dir * X_DIST : undefined;
     var theirX = state === C.DIST ? dir * X_DIST : undefined;
-    me.set(move, dur(punchMs), meX, t);
-    var follow = landed && state === C.DIST && move === 'jab' && (atk.strengths && atk.strengths.striking || 0) > 0.55 && rand() < 0.4;
-    later(punchMs * 0.65, function () {
+    var skill = (atk.strengths && atk.strengths.striking) || 0.5;
+
+    var first = pickMove(atk, def, state);
+    var seq = [first];
+    if (state === C.DIST && COMBOS[first] && rand() < 0.08 + skill * 0.28) {
+      var opts = COMBOS[first];
+      seq = seq.concat(opts[Math.floor(rand() * opts.length)].slice(0, 1));
+    }
+    var hits = seq.map(function (m, i) { return i === 0 ? landed : rand() < (landed ? 0.5 : 0.28); });
+    var landedCount = hits.filter(Boolean).length;
+
+    function throwOne(move, hit, i) {
       if (!sim || sim.done) return;
-      if (move === 'level') {
-        them.set(landed ? 'sprawl' : 'slip', dur(150), state === C.DIST ? dir * (X_DIST - (landed ? 4 : 0)) : undefined, now());
-      } else if (landed) {
-        them.set(state === C.CLINCH ? 'clinchHit' : 'hit', dur(90), state === C.DIST ? dir * (X_DIST + 8) : undefined, now());
-      } else if (state === C.DIST) {
-        them.set(isKick(move) && rand() < 0.7 ? 'check' : 'slip', dur(120), theirX, now());
-      }
-    });
-    if (landed && move !== 'level') {
-      hurt(who === 'A' ? 'B' : 'A', hitDamage(atk, def, move));
-      if (rand() < 0.18) {
-        var called = moveName(move);
-        tick(last(atk.name) + ' lands ' + (/^[aeiou]/.test(called) ? 'an ' : 'a ') + called);
+      var ms = PUNCH_MS[move] || 140;
+      var meX = state === C.CLINCH ? -dir * X_CLINCH : -dir * X_DIST + dir * ((LUNGE[move] || 12) + i * 5);
+      me.set(move, dur(ms), meX, now());
+      var dmg = hit && move !== 'level' ? hitDamage(atk, def, move) * (i ? 0.7 : 1) : 0;
+      later(ms * 0.62, function () {
+        if (!sim || sim.done) return;
+        if (move === 'level') {
+          them.set(hit ? 'sprawl' : 'slip', dur(150), state === C.DIST ? dir * (X_DIST - (hit ? 4 : 0)) : undefined, now());
+        } else if (hit) {
+          them.set(state === C.CLINCH ? 'clinchHit' : 'hit', dur(110), state === C.DIST ? dir * (X_DIST + 8 + i * 4) : undefined, now());
+          if (stage) stage.impact(them, dmg, move);
+          if (state === C.DIST && sim.hp[victim] < 34 && dmg > 1.0 && sim.t - (sim.rockedAt || -99) > 24 && rand() < 0.55) rocked(them, def, victim);
+        } else if (state === C.DIST) {
+          var r = rand();
+          them.set(isKick(move) ? (r < 0.7 ? 'check' : 'slip') : (r < 0.5 ? 'block' : 'slip'), dur(120), theirX, now());
+        }
+      });
+      if (hit && move !== 'level') {
+        hurt(victim, dmg);
+        if (seq.length === 1 && rand() < 0.18) {
+          var called = moveName(move);
+          tick(last(atk.name) + ' lands ' + (/^[aeiou]/.test(called) ? 'an ' : 'a ') + called);
+        }
       }
     }
-    later(punchMs + (follow ? 200 : 40), function () {
-      if (!sim || sim.done) return;
-      if (follow) {
-        me.set('cross', dur(140), meX + dir * 6, now());
-        them.set('hit', dur(80), dir * (X_DIST + 8), now());
-        hurt(who === 'A' ? 'B' : 'A', hitDamage(atk, def, 'cross') * 0.65);
-        later(160, function () {
-          if (!sim || sim.done) return;
-          me.set(base, dur(180), homeX, now());
-          them.set(theirBase, dur(180), theirX, now());
-        });
-        return;
-      }
-      me.set(base, dur(180), homeX, now());
-      them.set(theirBase, dur(180), theirX, now());
+
+    var at = delay || 0;
+    seq.forEach(function (move, i) {
+      later(at, function () { throwOne(move, hits[i], i); });
+      at += (PUNCH_MS[move] || 140) + 55;
     });
+    if (seq.length > 1 && landedCount >= 2) {
+      later(at - 40, function () { if (sim && !sim.done) tick(last(atk.name) + ' strings together ' + seq.map(moveName).join(', '), landedCount >= 3 ? 'hot' : ''); });
+    }
+    later(at, function () {
+      if (!sim || sim.done) return;
+      me.set(base, dur(200), homeX, now());
+      if (!(sim.rockUntil > now())) them.set(theirBase, dur(200), theirX, now());
+    });
+    busyUntil = Math.max(busyUntil, now() + dur(at + 120));
   }
 
-  function groundStrike(top) {
+  function rocked(fig, def, victim) {
+    sim.rockedAt = sim.t;
+    sim.rockUntil = now() + dur(1000);
+    busyUntil = Math.max(busyUntil, sim.rockUntil + dur(100));
+    later(110, function () { if (sim && !sim.done) fig.set('stagger', dur(260), undefined, now()); });
+    later(1000, function () { if (sim && !sim.done) fig.set(guardPose(def), dur(300), undefined, now()); });
+    tick(last(def.name) + ' is rocked and wobbling', 'hot');
+    flash('ROCKED', victim === 'A' ? 'fb' : 'fa');
+    if (stage) stage.rocked(fig);
+  }
+
+  function groundStrike(top, weapon) {
     var me = top === 'A' ? figA : figB, them = top === 'A' ? figB : figA;
     var atk = byName[top === 'A' ? ui.a : ui.b], def = byName[top === 'A' ? ui.b : ui.a];
     var d = top === 'A' ? 1 : -1;
-    var shift = (rand() - 0.5) * 10;
-    var elbows = ((atk.strengths && atk.strengths.submissions) || 0) > ((atk.strengths && atk.strengths.striking) || 0);
+    var elbows = weapon ? weapon === 'elbow' : ((atk.strengths && atk.strengths.submissions) || 0) > ((atk.strengths && atk.strengths.striking) || 0);
     var wind = elbows ? 'topElbow' : 'topRaise';
     var smash = elbows ? 'topElbow' : 'topPunch';
-    hurt(top === 'A' ? 'B' : 'A', hitDamage(atk, def, 'ground'));
-    me.set(wind, dur(120), -d * X_GROUND + shift, now());
-    them.set('bottomFrame', dur(100), d * X_GROUND + shift, now());
-    later(130, function () {
-      me.set(smash, dur(90), -d * (X_GROUND - 2) + shift, now());
-      them.set('bottomHit', dur(90), d * X_GROUND + shift, now());
+    var gd = hitDamage(atk, def, 'ground');
+    hurt(top === 'A' ? 'B' : 'A', gd);
+    me.set(wind, dur(160), -d * X_GROUND, now());
+    them.set('bottomFrame', dur(140), d * X_GROUND, now());
+    later(180, function () {
+      if (!sim || sim.done) return;
+      me.set(smash, dur(120), -d * X_GROUND, now());
+      them.set('bottomHit', dur(120), d * X_GROUND, now());
+      if (stage) stage.impact(them, gd * 0.8, 'ground');
     });
-    later(260, function () {
-      if (rand() < 0.45) {
-        me.set(wind, dur(90), undefined, now());
-        later(100, function () {
-          me.set(smash, dur(80), undefined, now());
-          them.set('bottomHit', dur(80), undefined, now());
-          hurt(top === 'A' ? 'B' : 'A', hitDamage(atk, def, 'ground') * 0.55);
-        });
-        later(220, function () { me.set('top', dur(160), -d * X_GROUND, now()); them.set('bottom', dur(160), d * X_GROUND, now()); });
-      } else {
-        me.set('top', dur(160), -d * X_GROUND, now());
-        them.set('bottom', dur(160), d * X_GROUND, now());
-      }
+    later(340, function () {
+      if (!sim || sim.done) return;
+      me.set('top', dur(240), -d * X_GROUND, now());
+      them.set('bottom', dur(240), d * X_GROUND, now());
     });
   }
 
-  function groundWork(top) {
+  function groundWork(top, move) {
     var me = top === 'A' ? figA : figB, them = top === 'A' ? figB : figA;
     var d = top === 'A' ? 1 : -1;
+    if (move === 'sub') {
+      me.set('topSub', dur(420), -d * X_GROUND, now());
+      them.set('bottomFrame', dur(420), d * X_GROUND, now());
+      later(460, function () {
+        if (!sim || sim.done) return;
+        me.set('top', dur(240), -d * X_GROUND, now());
+        them.set('bottom', dur(240), d * X_GROUND, now());
+      });
+      setPhase('Hunting a submission');
+      return;
+    }
     var u = rand();
+    // One clear beat, then settle. No multi-swap thrashing.
     if (u < 0.34) {
-      them.set('bottomShrimp', dur(200), d * (X_GROUND + 10), now());
-      me.set('topPosture', dur(200), -d * (X_GROUND + 4), now());
-      later(240, function () {
-        them.set('bottom', dur(220), d * X_GROUND, now());
-        me.set('top', dur(220), -d * X_GROUND, now());
+      them.set('bottomShrimp', dur(320), d * (X_GROUND + 8), now());
+      me.set('topPosture', dur(320), -d * (X_GROUND + 3), now());
+      later(360, function () {
+        if (!sim || sim.done) return;
+        them.set('bottom', dur(280), d * X_GROUND, now());
+        me.set('top', dur(280), -d * X_GROUND, now());
       });
-    } else if (u < 0.68) {
-      me.set('topPosture', dur(200), -d * (X_GROUND + 6), now());
-      them.set('bottomFrame', dur(200), d * X_GROUND, now());
-      later(240, function () {
-        me.set('top', dur(200), -d * X_GROUND, now());
-        them.set('bottom', dur(200), d * X_GROUND, now());
+      setPhase('Wrestling for position');
+    } else if (u < 0.67) {
+      me.set('halfGuard', dur(300), -d * X_GROUND, now());
+      them.set('bottomFrame', dur(300), d * X_GROUND, now());
+      later(340, function () {
+        if (!sim || sim.done) return;
+        me.set('mount', dur(360), -d * X_GROUND, now());
+        them.set('bottom', dur(360), d * X_GROUND, now());
       });
+      setPhase('Climbing to mount');
     } else {
-      var shift = (rand() - 0.5) * 18;
-      me.set('top', dur(240), -d * X_GROUND + shift, now());
-      them.set('bottom', dur(240), d * X_GROUND + shift, now());
+      me.set('topPosture', dur(300), -d * (X_GROUND + 4), now());
+      them.set('bottomFrame', dur(300), d * X_GROUND, now());
+      later(340, function () {
+        if (!sim || sim.done) return;
+        me.set('sideControl', dur(360), -d * X_GROUND, now());
+        them.set('bottom', dur(360), d * X_GROUND, now());
+      });
+      setPhase('Passing to side control');
     }
   }
 
@@ -750,8 +823,8 @@
       how = 'KO';
       hurt(loser, 22);
       W.set(rand() < 0.3 ? 'kick' : 'cross', dur(150), -dir * 22, now());
-      later(110, function () { Lf.set('hit', dur(90), undefined, now()); });
-      later(220, function () { Lf.set('down', dur(420), dir * 64, now()); W.set('stance', dur(200), -dir * 10, now()); setHp(loser, 0); });
+      later(110, function () { Lf.set('hit', dur(90), undefined, now()); if (stage) stage.knockout(Lf); });
+      later(220, function () { Lf.set('down', dur(640), dir * 64, now()); W.set('stance', dur(200), -dir * 10, now()); setHp(loser, 0); });
       later(520, function () { flash('KNOCKOUT', 'fk'); });
       tick(last(wn.name) + ' drops ' + last(ln.name) + '. It is all over!', 'end');
     } else if (ko) {
@@ -760,7 +833,7 @@
         later(k * 210, function () { W.set('topRaise', dur(90), undefined, now()); hurt(loser, 8); });
         later(k * 210 + 100, function () { W.set('topPunch', dur(70), undefined, now()); Lf.set('bottomHit', dur(70), undefined, now()); });
       })(i);
-      later(900, function () { flash('TKO', 'fk'); Lf.set('down', dur(300), undefined, now()); setHp(loser, 0); });
+      later(900, function () { flash('TKO', 'fk'); Lf.set('down', dur(300), undefined, now()); setHp(loser, 0); if (stage) stage.knockout(Lf); });
       tick('Ground strikes! The referee waves it off', 'end');
     } else {
       how = 'Submission';
@@ -787,6 +860,7 @@
     var secs = ((sim.t - 1) % data.league.steps_per_round + 1) * data.league.dt_sec;
     later(1500, function () {
       W.set('win', dur(400), -dir * 30, now());
+      if (stage) later(450, function () { stage.hero(W); });
       if (!ko && !ground) Lf.set('down', dur(400), undefined, now());
       showResult(wn, how, 'Round ' + round + ', ' + Math.floor(secs / 60) + ':' + ('0' + secs % 60).slice(-2));
     });
@@ -808,6 +882,7 @@
     updateLive();
     later(1700, function () {
       (aWins ? figA : figB).set('win', dur(400), undefined, now());
+      if (stage) stage.hero(aWins ? figA : figB);
       showResult(wn, 'Decision', 'After ' + ui.rounds + ' rounds');
     });
     $('btn-play').textContent = 'Fight again';
@@ -894,7 +969,7 @@
       var card = e.target.closest('[data-a]');
       if (!card) return;
       setMatchup(card.dataset.a, card.dataset.b);
-      document.getElementById('arena').scrollIntoView({ behavior: 'smooth' });
+      showTab('fight');
       setTimeout(play, 700);
     });
     renderCards(divs[0]);
@@ -916,7 +991,7 @@
         '<div class="mm-split"><div style="width:' + (m.p_a * 100) + '%"></div></div>' +
         '<div class="mm-meters">' +
         meter('Closeness', m.competitive) + meter('Finish chance', m.finish) + meter('Stakes', m.stakes) +
-        '</div><span class="mm-watch">Watch it &rarr;</span></button>';
+        '</div><span class="mm-watch">Watch it <svg class="i-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10.5M9 4l4 4-4 4"/></svg></span></button>';
     }).join('');
   }
 
@@ -925,24 +1000,70 @@
   }
 
   // ---------- track record ----------
+  function one(x) { return (x * 100).toFixed(1) + '%'; }
+
+  function edgeRow(name, acc, lead) {
+    var edge = Math.max(0, acc - 0.5);
+    var width = Math.max(2, edge / 0.12 * 100);
+    return '<div class="board-row"><span>' + name + '</span><div class="board-track"><i class="' + (lead ? 'lead' : '') + '" style="width:' + width + '%"></i></div><b>+' + (edge * 100).toFixed(1) + '</b></div>';
+  }
+
   function renderRecord() {
     var bt = data.backtest;
+    var hits = bt.title_fights.filter(called).length;
+    var gap = Math.abs(bt.finish_rate.predicted - bt.finish_rate.actual) * 100;
     $('record-lede').textContent = 'Fighter profiles were frozen at the start of 2025, then every UFC fight since (' + bt.n + ' of them, through ' + niceDate(bt.through) + ') was called blind.';
-    var tiles = [
-      [pct(bt.model.accuracy), 'of winners picked correctly', 'A ratings-only baseline managed ' + pct(bt.elo.accuracy) + '.'],
-      [pct(bt.finish_rate.predicted), 'of fights predicted to end early', 'The real number was ' + pct(bt.finish_rate.actual) + '.'],
-      [bt.title_fights.filter(called).length + ' / ' + bt.title_fights.length, 'recent title fights called', 'Listed on the right.']
-    ];
-    $('record-tiles').innerHTML = tiles.map(function (t) { return '<div class="tile"><strong>' + t[0] + '</strong><span>' + t[1] + '</span><small>' + t[2] + '</small></div>'; }).join('');
+    $('record-tiles').innerHTML =
+      '<article class="board-card">' +
+        '<p class="board-k">Winners, called blind</p>' +
+        '<p class="board-num">' + one(bt.model.accuracy) + '</p>' +
+        '<p class="board-sub">Points above a coin flip, on ' + bt.n + ' unseen fights.</p>' +
+        edgeRow('FightChains', bt.model.accuracy, true) +
+        edgeRow('Elo', bt.elo.accuracy, false) +
+        edgeRow('Coin', bt.coin.accuracy, false) +
+      '</article>' +
+      '<article class="board-card">' +
+        '<p class="board-k">Fights that ended early</p>' +
+        '<div class="finish-line said"><div class="finish-top"><span>the chain said</span><b>' + one(bt.finish_rate.predicted) + '</b></div><div class="board-track"><i style="width:' + (bt.finish_rate.predicted * 100) + '%"></i></div></div>' +
+        '<div class="finish-line real"><div class="finish-top"><span>what happened</span><b>' + one(bt.finish_rate.actual) + '</b></div><div class="board-track"><i style="width:' + (bt.finish_rate.actual * 100) + '%"></i></div></div>' +
+        '<p class="board-sub">' + gap.toFixed(1) + ' points apart.</p>' +
+      '</article>' +
+      '<article class="board-card">' +
+        '<p class="board-k">Recent title fights</p>' +
+        '<p class="board-num">' + hits + '<span> / ' + bt.title_fights.length + '</span></p>' +
+        '<p class="board-sub">Called the winner.</p>' +
+        '<div class="pips">' + bt.title_fights.map(function (f) { return '<i class="' + (called(f) ? 'hit' : 'miss') + '"></i>'; }).join('') + '</div>' +
+      '</article>';
     renderCalibration(bt.calibration);
+    renderMethodVis(bt);
     renderMetrics(bt);
     $('titles').innerHTML = bt.title_fights.map(function (f) {
       var favA = f.p_model >= 0.5, fav = favA ? f.a : f.b, p = favA ? f.p_model : 1 - f.p_model;
       var winner = f.won ? f.a : f.b;
-      return '<li class="' + (called(f) ? 'hit' : 'miss') + '"><span class="t-mark">' + (called(f) ? '&#10003;' : '&#10007;') + '</span>' +
+      var how = f.kind === 'DEC' ? 'Won on the cards' : f.kind === 'KO' ? 'Won by KO' : f.kind === 'SUB' ? 'Won by submission' : 'Won';
+      return '<li class="' + (called(f) ? 'hit' : 'miss') + '"><span class="t-mark">' + (called(f) ? '<svg viewBox="0 0 16 16"><path d="M3 8.5l3.2 3L13 4.5"/></svg>' : '<svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>') + '</span>' +
         '<div><strong>' + esc(f.a) + ' vs ' + esc(f.b) + '</strong><small>' + esc(f.division) + ' &middot; ' + niceDate(f.date) + '</small></div>' +
-        '<div class="t-call">Picked ' + esc(last(fav)) + ' ' + pct(p) + '<small>' + esc(last(winner)) + ' won' + (f.kind === 'DEC' ? ' on the cards' : f.kind === 'KO' ? ' by KO' : f.kind === 'SUB' ? ' by submission' : '') + '</small></div></li>';
+        '<div class="t-call"><b>Picked ' + esc(last(fav)) + ' ' + pct(p) + '</b><div class="t-bar"><i style="width:' + (p * 100) + '%"></i></div><small>' + how + '</small></div></li>';
     }).join('');
+  }
+
+  function renderMethodVis(bt) {
+    var host = $('method-vis');
+    var meth = bt.method, end = bt.ending || {};
+    if (!host || !meth) return;
+    var names = ['KO / TKO', 'Submission', 'Decision'];
+    var max = Math.max.apply(null, meth.predicted.concat(meth.actual)) * 1.15;
+    host.innerHTML = names.map(function (name, i) {
+      return '<div class="mv"><span>' + name + '</span><div class="mv-tracks">' +
+        '<div class="mv-line"><i class="pred" style="width:' + (meth.predicted[i] / max * 100) + '%"></i><b>' + one(meth.predicted[i]) + '</b></div>' +
+        '<div class="mv-line"><i class="act" style="width:' + (meth.actual[i] / max * 100) + '%"></i><b>' + one(meth.actual[i]) + '</b></div>' +
+        '</div></div>';
+    }).join('') +
+      '<p class="mv-key"><span><i class="swatch pred"></i>Chain</span><span><i class="swatch act"></i>Real bouts</span></p>' +
+      '<p class="note">The most likely method was right ' + one(meth.accuracy) + ' of the time.' +
+      (end.three ? ' Three-round endings ' + one(end.three.accuracy) + ' (' + end.three.n + ' bouts).' : '') +
+      (end.five ? ' Five-round endings ' + one(end.five.accuracy) + ' (' + end.five.n + ').' : '') +
+      '</p>';
   }
 
   function called(f) { return (f.p_model >= 0.5) === f.won; }
@@ -1019,7 +1140,7 @@
 
     host.innerHTML =
       '<h3>Accuracy, R\u00b2, and the other scores</h3>' +
-      '<p class="sub">Same ' + bt.n + ' bouts, called blind. The fighter listed first won ' + (bt.base_rate * 100).toFixed(1) + '% of them. The darkest figure is the best score on that row. FightChains and the unshrunk chain pick the same winners; the shrink is what makes R\u00b2 positive and beats a coin flip on log loss.</p>' +
+      '<p class="sub">Same ' + bt.n + ' bouts, called blind. The fighter listed first won ' + (bt.base_rate * 100).toFixed(1) + '% of them. The green figure is the best score on that row. FightChains and the unshrunk chain pick the same winners; the shrink is what makes R\u00b2 positive and beats a coin flip on log loss.</p>' +
       '<div class="metrics-wrap"><table class="metrics"><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
       outcome +
       '<dl class="metrics-defs">' +
@@ -1061,18 +1182,10 @@
 
   // ---------- hero ----------
   function renderHero() {
-    var L = data.league, A = data.archetypes, R = data.roster;
-    var stats = A && R ? [
-      [A.n_fighters.toLocaleString(), 'UFC fighters in the frozen cohorts'],
-      [R.disciplines.length, 'Indian disciplines mapped'],
-      [R.athletes.length, 'named athletes, public facts only']
-    ] : [
-      [L.fights.toLocaleString(), 'UFC fights studied'],
-      [L.fighters_active, 'active fighters modelled'],
-      [niceDate(L.through), 'latest event included']
-    ];
-    $('hero-stats').innerHTML = stats.map(function (s) { return '<div><strong>' + s[0] + '</strong><span>' + s[1] + '</span></div>'; }).join('');
+    var L = data.league, A = data.archetypes;
+    $('topbar-meta').innerHTML = '<span class="live-dot"></span>UFC data through ' + esc(niceDate(L.through));
     $('foot-through').textContent = 'UFC events through ' + niceDate(L.through) + '. Cohorts frozen at ' + (A && A.cutoff ? niceDate(A.cutoff) : '2025') + '.';
+    if (window.Kushti && window.Kushti.resize) window.Kushti.resize();
   }
 
   function attachScout(A, B, division) {

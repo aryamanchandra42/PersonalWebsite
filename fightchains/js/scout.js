@@ -38,6 +38,15 @@
   ];
 
   var data, ui = { discipline: 'kushti', division: 'Featherweight', athlete: '', opponent: 'median', sliders: {} };
+  var DISC_PHOTOS = {
+    kushti: 'img/disciplines/kushti.png',
+    freestyle: 'img/disciplines/freestyle.jpg',
+    judo: 'img/disciplines/judo.png',
+    boxing: 'img/disciplines/boxing.png',
+    kickboxing: 'img/disciplines/kickboxing.png',
+    kalaripayattu: 'img/disciplines/kalaripayattu.jpg',
+    silambam: 'img/disciplines/silambam.jpg'
+  };
   var inferred = null;
   var onMatchup = null;
 
@@ -241,10 +250,14 @@
     };
   }
 
+  function discPhoto(id) {
+    return DISC_PHOTOS[id] || '';
+  }
+
   function renderControls() {
     var discs = data.roster.disciplines;
     $('sc-disciplines').innerHTML = discs.map(function (d) {
-      return '<button type="button" class="chip' + (d.id === ui.discipline ? ' is-on' : '') + '" data-disc="' + d.id + '">' + esc(d.name) + '</button>';
+      return '<option value="' + esc(d.id) + '"' + (d.id === ui.discipline ? ' selected' : '') + '>' + esc(d.name) + '</option>';
     }).join('');
     var divs = Object.keys(data.archetypes.divisions);
     $('sc-division').innerHTML = divs.map(function (d) {
@@ -268,14 +281,19 @@
     var athlete = ui.athlete ? athleteById(ui.athlete) : null;
     var year = athlete && athlete.born ? (new Date().getFullYear() - athlete.born) + ' · born ' + athlete.born : '';
     var wt = athlete && athlete.weight_kg ? athlete.weight_kg + ' kg' : '';
-    var src = athlete ? '<a href="' + esc(athlete.source) + '" target="_blank" rel="noreferrer">' + esc(athlete.source_label) + '</a>' : 'Unnamed archetype — no biography';
+    var shot = (athlete && athlete.photo) || discPhoto(ui.discipline);
+    var photo = shot
+      ? '<img class="sc-disc-shot" src="' + esc(shot) + '" alt="' + esc(s.disc.name) + '" loading="lazy">'
+      : '';
     $('sc-who').innerHTML =
+      photo +
+      '<div class="sc-who-copy">' +
       '<p class="kicker">MMA Transition Scorecard</p>' +
       '<h2>' + esc(name) + '</h2>' +
       '<p class="sc-meta">' + esc(s.disc.name) + ' · ' + esc(ui.division) +
       (wt ? ' · ' + wt : '') + (year ? ' · ' + year : '') +
       ' · <span class="tag-inf">inferred</span></p>' +
-      '<p class="sc-src">Facts: ' + src + '. Rates are not from that page.</p>';
+      '</div>';
 
     $('sc-ready-val').textContent = Math.round(s.ready / CAMP.length * 100);
     $('sc-ready-note').textContent = s.ready + ' of 5 camp skills sit at or above the UFC ' + ui.division + ' median. An index, not a chance of making the UFC.';
@@ -301,10 +319,16 @@
     var ranked = s.skillRows.slice().sort(function (a, b) { return b.pctile - a.pctile; });
     $('sc-skills').innerHTML = ranked.map(function (row, i) {
       var kind = i < 3 ? 'strength' : 'gap';
-      return '<li class="' + kind + '"><span>' + esc(row.label) + '</span>' +
-        '<div class="sc-bar"><i style="width:' + Math.round(row.pctile * 100) + '%"></i></div>' +
-        '<small>' + (row.above ? 'at or above median' : 'below median') + ' · inferred</small></li>';
+      var v = rating(row.pctile);
+      var id = skillId(row.label);
+      return '<li class="' + kind + '" data-skill="' + id + '" title="' + (row.above ? 'At or above' : 'Below') + ' the UFC ' + esc(ui.division) + ' median · inferred">' +
+        '<span>' + esc(row.label) + '</span>' +
+        '<div class="sc-bar"><i class="' + tier(v) + '" style="width:' + Math.round(row.pctile * 100) + '%"></i></div>' +
+        '<b class="attr ' + tier(v) + '">' + v + '</b></li>';
     }).join('');
+    renderRadar(s.skillRows);
+    bindAttrHover();
+    renderStrip(name, s, pathLabel);
 
     var best = s.lifts[0];
     var liftFights = Math.round(best.gain * 1000);
@@ -326,22 +350,104 @@
     $('sc-gap').textContent = s.disc.gap;
   }
 
+  function rating(p) { return Math.max(1, Math.min(20, Math.round(p * 20))); }
+  function tier(v) { return v >= 15 ? 't-elite' : v >= 11 ? 't-good' : v >= 7 ? 't-ok' : 't-poor'; }
+  function skillId(label) { return String(label || '').toLowerCase().replace(/[^a-z0-9]+/g, '-'); }
+
+  var SHORT = {
+    'Takedowns': 'TD', 'Takedown defence': 'TD def', 'Standing strikes': 'Strike', 'Power': 'Power',
+    'Durability': 'Chin', 'Top control': 'Control', 'Submissions': 'Subs', 'Submission defence': 'Sub def'
+  };
+
+  function renderRadar(rows) {
+    var host = $('sc-radar');
+    if (!host) return;
+    var W = 400, c = W / 2, R = 112, n = rows.length;
+    function pt(i, r) {
+      var a = -Math.PI / 2 + i * 2 * Math.PI / n;
+      return [c + Math.cos(a) * r, c + Math.sin(a) * r];
+    }
+    function ring(f) {
+      return rows.map(function (_, i) { return pt(i, R * f).map(function (v) { return v.toFixed(1); }).join(','); }).join(' ');
+    }
+    var shape = rows.map(function (row, i) { return pt(i, R * Math.max(0.06, row.pctile)).map(function (v) { return v.toFixed(1); }).join(','); }).join(' ');
+    var svg = '<svg viewBox="8 28 384 348" role="img" aria-label="Attribute shape">' +
+      [1, 0.75, 0.25].map(function (f) { return '<polygon class="rd-grid" points="' + ring(f) + '"/>'; }).join('') +
+      '<polygon class="rd-median" points="' + ring(0.5) + '"/>' +
+      '<polygon class="rd-shape" points="' + shape + '"/>' +
+      rows.map(function (row, i) {
+        var tip = pt(i, R);
+        var dot = pt(i, R * Math.max(0.06, row.pctile));
+        var lab = pt(i, R + 28);
+        var dx = lab[0] - c, dy = lab[1] - c;
+        var anchor = Math.abs(dx) < 12 ? 'middle' : dx < 0 ? 'end' : 'start';
+        var dyOff = Math.abs(dx) < 12 ? (dy < 0 ? -2 : 12) : 4;
+        var id = skillId(row.label);
+        return '<g class="rd-spoke" data-skill="' + id + '">' +
+          '<line class="rd-axis" x1="' + c + '" y1="' + c + '" x2="' + tip[0].toFixed(1) + '" y2="' + tip[1].toFixed(1) + '"/>' +
+          '<circle class="rd-dot" cx="' + dot[0].toFixed(1) + '" cy="' + dot[1].toFixed(1) + '" r="3.4"/>' +
+          '<text x="' + lab[0].toFixed(1) + '" y="' + (lab[1] + dyOff).toFixed(1) + '" text-anchor="' + anchor + '">' + esc(SHORT[row.label] || row.label) + '</text>' +
+          '<circle class="rd-hit" cx="' + lab[0].toFixed(1) + '" cy="' + lab[1].toFixed(1) + '" r="22"/>' +
+          '</g>';
+      }).join('') +
+      '</svg><p class="rd-key"><i></i>Dashed ring is the division median</p>';
+    host.innerHTML = svg;
+  }
+
+  function bindAttrHover() {
+    var radar = $('sc-radar');
+    var list = $('sc-skills');
+    if (!radar || !list) return;
+    function setHot(id, on) {
+      if (!id) return;
+      var sel = '[data-skill="' + id + '"]';
+      radar.querySelectorAll(sel).forEach(function (el) { el.classList.toggle('is-hot', on); });
+      list.querySelectorAll(sel).forEach(function (el) { el.classList.toggle('is-hot', on); });
+    }
+    function wire(root) {
+      root.querySelectorAll('[data-skill]').forEach(function (el) {
+        el.addEventListener('mouseenter', function () { setHot(el.getAttribute('data-skill'), true); });
+        el.addEventListener('mouseleave', function () { setHot(el.getAttribute('data-skill'), false); });
+      });
+    }
+    wire(radar);
+    wire(list);
+  }
+
+  function renderStrip(name, s, pathLabel) {
+    var host = $('prospect-strip');
+    if (!host) return;
+    var athlete = ui.athlete ? athleteById(ui.athlete) : null;
+    var face = athlete && athlete.photo
+      ? '<img class="face face-sm strip-face" src="' + esc(athlete.photo) + '" alt="" loading="lazy">'
+      : '<span class="strip-badge">' + esc(s.disc.name.slice(0, 2).toUpperCase()) + '</span>';
+    host.innerHTML = '<div class="strip-in">' + face +
+      '<div class="strip-who"><strong>' + esc(name) + '</strong><small>' + esc(s.disc.name) + ' · ' + esc(ui.division) + ' · inferred</small></div>' +
+      '<div class="strip-stat"><span>Vs typical UFC</span><b>' + pct(s.vsMed.pA) + '</b></div>' +
+      '<div class="strip-stat"><span>Vs novice</span><b>' + pct(s.vsNov.pA) + '</b></div>' +
+      '<div class="strip-stat"><span>Readiness</span><b>' + Math.round(s.ready / CAMP.length * 100) + '</b></div>' +
+      '<div class="strip-stat strip-path"><span>Pathway</span><b>' + esc(pathLabel) + '</b></div>' +
+      '</div>';
+  }
+
   function refresh() {
     var d = discById(ui.discipline);
     inferred = buildInferred(d, ui.division);
     var rates = applySliders(inferred.rates, inferred.coh, inferred.med);
     var s = score(rates);
     renderCard(s);
-    var A = fighter(currentName(), d.name, ui.division, rates, { athleteId: ui.athlete });
+    var athlete = ui.athlete ? athleteById(ui.athlete) : null;
+    var A = fighter(currentName(), d.name, ui.division, rates, {
+      athleteId: ui.athlete,
+      photo: (athlete && athlete.photo) || discPhoto(ui.discipline) || ''
+    });
     var B = opponentOf(ui.division, ui.opponent);
     if (onMatchup) onMatchup(A, B, ui.division);
   }
 
   function bind() {
-    $('sc-disciplines').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-disc]');
-      if (!b) return;
-      ui.discipline = b.dataset.disc;
+    $('sc-disciplines').addEventListener('change', function (e) {
+      ui.discipline = e.target.value;
       ui.athlete = '';
       var people = data.roster.athletes.filter(function (a) { return a.discipline === ui.discipline; });
       if (people[0]) ui.division = people[0].division;

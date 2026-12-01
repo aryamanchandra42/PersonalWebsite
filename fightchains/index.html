@@ -16,40 +16,70 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FightChains · Indian combat talent, scored for MMA</title>
   <meta name="description" content="FightChains scores Indian wrestlers, boxers, judoka and martial artists against UFC rates, then runs the fight.">
+  <meta name="theme-color" content="#f5f6f8">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" crossorigin="anonymous">
-  <link rel="stylesheet" href="css/app.css?v=4">
+  <link rel="stylesheet" href="css/app.css?v=35">
 </head>
-<body>
+<body data-tab="home">
   <header class="topbar">
-    <a class="brand" href="#top"><span class="brand-mark" aria-hidden="true"></span>FightChains</a>
-    <nav>
-      <a href="#scorecard">Scorecard</a>
-      <a href="#arena">Projection</a>
-      <a href="#record">Track record</a>
-      <a href="#assumptions">Assumptions</a>
+    <a class="brand" href="#home" data-tab="home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8.3 2h7.4L22 8.3v7.4L15.7 22H8.3L2 15.7V8.3z"/><path d="M7 12h10"/></svg></span><span>Fight<b>Chains</b></span></a>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <a href="#home" data-tab="home" role="tab">Home</a>
+      <a href="#scout" data-tab="scout" role="tab">Scout</a>
+      <a href="#fight" data-tab="fight" role="tab">Fight</a>
+      <a href="#model" data-tab="model" role="tab">Model</a>
     </nav>
+    <div class="topbar-right">
+      <p class="topbar-meta" id="topbar-meta"></p>
+    </div>
   </header>
 
+  <div class="strip" id="prospect-strip" aria-live="polite"></div>
+
   <main id="top">
-    <section class="hero">
-      <p class="kicker">FightChains</p>
-      <h1>Overlooked Indian combat talent, scored for the octagon.</h1>
-      <p class="hero-lede">Seven styles, scored against UFC fighters who came from the same kind of base. The numbers are model estimates.</p>
-      <a class="hero-go" href="#scorecard">Open a scorecard</a>
-      <div class="hero-stats" id="hero-stats"></div>
+
+    <!-- ============ HOME ============ -->
+    <section class="view view-home" data-view="home" id="home" aria-label="Home">
+      <div class="home-hero">
+        <div class="home-copy">
+          <h1>India’s next fighters are already in the akhara.</h1>
+          <p class="hero-lede">Seven styles, scored against UFC fighters who came from the same kind of base. The numbers are model estimates.</p>
+          <div class="home-cta">
+            <a class="btn btn-primary" href="#scout" data-tab="scout">Open a scout report</a>
+            <a class="btn btn-ghost" href="#fight" data-tab="fight">Go to fight night</a>
+          </div>
+        </div>
+        <div class="home-art" aria-hidden="true">
+          <div class="akhara-stage" id="akhara-stage">
+            <canvas id="akhara-canvas"></canvas>
+            <p class="akhara-hint">Hover to look around the sand</p>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <section class="scorecard-section" id="scorecard">
+    <!-- ============ SCOUT ============ -->
+    <section class="view" data-view="scout" id="scorecard" aria-label="Scout report" hidden>
+      <div class="view-head">
+        <div>
+          <h2>MMA transition scorecard</h2>
+        </div>
+        <a class="btn btn-primary" href="#fight" data-tab="fight">Simulate this fight <svg class="i-arrow" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h10.5M9 4l4 4-4 4"/></svg></a>
+      </div>
+
       <div class="sheet">
-        <div class="board-top">
-          <aside class="board-rail">
-            <div class="sheet-pick">
-              <p class="kicker">Discipline</p>
-              <div class="chips" id="sc-disciplines"></div>
-              <div class="sheet-row">
+        <div class="scout-grid">
+          <aside class="panel panel-profile">
+            <header class="panel-h"><span>Profile</span></header>
+            <div class="panel-b">
+              <div class="sheet-row sheet-row-disc">
+                <label class="pick">
+                  <span>Discipline</span>
+                  <select id="sc-disciplines"></select>
+                </label>
                 <label class="pick">
                   <span>Weight class</span>
                   <select id="sc-division"></select>
@@ -59,98 +89,115 @@
                   <select id="sc-athlete"></select>
                 </label>
               </div>
+              <div id="sc-who"></div>
             </div>
-            <div id="sc-who"></div>
           </aside>
-          <div class="board-readout">
-            <div class="stamp stamp-win">
-              <span>Vs typical UFC</span>
-              <strong id="sc-p-med">—</strong>
-              <small id="sc-p-label">model estimate from UFC rates</small>
+
+          <div class="panel panel-attrs">
+            <header class="panel-h"><span>Attributes</span><small>inferred · rated 1&ndash;20 against the division</small></header>
+            <div class="panel-b attrs-body">
+              <div class="sc-radar" id="sc-radar"></div>
+              <div class="attrs-copy">
+                <p class="sub">Each rating comes from where the inferred rate sits in the measured UFC division spread. 10 is the division median.</p>
+                <ul class="sc-skills" id="sc-skills"></ul>
+              </div>
             </div>
-            <p class="sc-slate" id="sc-slate"></p>
-            <div class="sheet-stamps">
-              <div class="stamp">
-                <span>Readiness index</span>
-                <strong id="sc-ready-val">—</strong>
-                <small id="sc-ready-note"></small>
+          </div>
+
+          <div class="panel panel-proj">
+            <header class="panel-h"><span>Projection</span><small>vs typical UFC</small></header>
+            <div class="panel-b">
+              <div class="stamp stamp-win">
+                <span>Win chance vs typical UFC</span>
+                <strong id="sc-p-med">&mdash;</strong>
+                <small id="sc-p-label">model estimate from UFC rates</small>
               </div>
-              <div class="stamp">
-                <span>Vs novice</span>
-                <strong id="sc-p-nov">—</strong>
-                <small id="sc-p-nov-note">same size, no camp</small>
+              <p class="sc-slate" id="sc-slate"></p>
+              <div class="sheet-stamps">
+                <div class="stamp">
+                  <span>Readiness index</span>
+                  <strong id="sc-ready-val">&mdash;</strong>
+                  <small id="sc-ready-note"></small>
+                </div>
+                <div class="stamp">
+                  <span>Vs novice</span>
+                  <strong id="sc-p-nov">&mdash;</strong>
+                  <small id="sc-p-nov-note">same size, no camp</small>
+                </div>
+                <div class="stamp stamp-wide">
+                  <span>Pathway</span>
+                  <strong class="stamp-path" id="sc-path">&mdash;</strong>
+                  <small>heaviest opponent the estimate still favours</small>
+                </div>
               </div>
-              <div class="stamp">
-                <span>Pathway</span>
-                <strong class="stamp-path" id="sc-path">—</strong>
-                <small>heaviest opponent the estimate still favours</small>
+              <p class="mini-h">How a typical win comes</p>
+              <ul class="sc-method" id="sc-method"></ul>
+            </div>
+          </div>
+
+          <div class="panel panel-report">
+            <header class="panel-h"><span>Scouting notes</span></header>
+            <div class="panel-b sheet-notes">
+              <div>
+                <h3>What this style is</h3>
+                <p id="sc-blurb"></p>
+              </div>
+              <div>
+                <h3>What it is not</h3>
+                <p id="sc-gap"></p>
+              </div>
+              <div>
+                <h3>Assumptions on this card</h3>
+                <div id="sc-assumptions"></div>
               </div>
             </div>
           </div>
         </div>
 
-        <div class="sheet-grid">
-          <div>
-            <h3>Strengths and gaps</h3>
-            <p class="sub">Each bar is an inferred rate against the measured UFC division distribution. A darker bar is a strength.</p>
-            <ul class="sc-skills" id="sc-skills"></ul>
-          </div>
-          <div>
-            <h3>How a typical fight ends</h3>
-            <p class="sub">Share of the prospect’s estimated wins, from the chain. Model estimate.</p>
-            <ul class="sc-method" id="sc-method"></ul>
-            <h3>Priority training</h3>
-            <p id="sc-priority"></p>
-            <ul class="sc-lifts" id="sc-lifts"></ul>
-          </div>
-        </div>
-
-        <div class="sheet-train">
-          <h3>What if they train</h3>
-          <p class="sub">Hypothetical. Each slider moves a rate from the inferred card toward a competent UFC level. 0% is the mapped athlete. 100% is the better of the cohort and the division median.</p>
-          <div id="sc-sliders"></div>
-          <div class="sheet-train-row">
-            <div class="seg" role="group" aria-label="Opponent">
-              <button type="button" data-opp="median" class="is-on">Typical UFC</button>
-              <button type="button" data-opp="novice">Novice</button>
+        <div class="scout-grid-2">
+          <div class="panel panel-train">
+            <header class="panel-h"><span>Training camp</span><small>hypothetical</small></header>
+            <div class="panel-b">
+              <div class="sheet-train">
+                <p class="sub">Each slider moves a rate from the inferred card toward a competent UFC level. 0% is the mapped athlete. 100% is the better of the cohort and the division median.</p>
+                <div id="sc-sliders"></div>
+                <div class="sheet-train-row">
+                  <div class="seg" role="group" aria-label="Opponent">
+                    <button type="button" data-opp="median" class="is-on">Typical UFC</button>
+                    <button type="button" data-opp="novice">Novice</button>
+                  </div>
+                  <button type="button" class="btn" id="sc-reset">Reset sliders</button>
+                </div>
+              </div>
+              <div class="train-priority">
+                <p class="mini-h">Priority training</p>
+                <p id="sc-priority"></p>
+                <ul class="sc-lifts" id="sc-lifts"></ul>
+              </div>
             </div>
-            <button type="button" class="btn" id="sc-reset">Reset sliders</button>
-          </div>
-        </div>
-
-        <div class="sheet-notes">
-          <div>
-            <h3>What this style is</h3>
-            <p id="sc-blurb"></p>
-          </div>
-          <div>
-            <h3>What it is not</h3>
-            <p id="sc-gap"></p>
-          </div>
-          <div>
-            <h3>Assumptions on this card</h3>
-            <div id="sc-assumptions"></div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="arena-section" id="arena" aria-label="Projection">
-      <div class="section-head">
-        <p class="kicker">Projection</p>
-        <h2>Watch the estimate play out</h2>
-        <p>The same chain that scores UFC fights, now running the scorecard matchup. Blue is the prospect. Red is the opponent you picked above.</p>
+    <!-- ============ FIGHT NIGHT ============ -->
+    <section class="view" data-view="fight" id="fight" aria-label="Fight" hidden>
+      <div class="view-head">
+        <div>
+          <h2>Fight</h2>
+        </div>
       </div>
-      <div class="picker">
+
+      <div class="picker panel">
         <label class="pick">
           <span>Division</span>
           <select id="pick-division"></select>
         </label>
         <label class="pick pick-a">
-          <span>Prospect</span>
+          <span>Blue corner</span>
           <select id="pick-a"></select>
         </label>
-        <span class="pick-vs">vs</span>
+        <span class="pick-vs">VS</span>
         <label class="pick pick-b">
           <span>Red corner</span>
           <select id="pick-b"></select>
@@ -164,189 +211,393 @@
         </div>
       </div>
 
-      <div class="stage" id="stage">
-        <div class="hud">
-          <div class="hud-corner hud-a">
-            <div class="hud-who">
-              <img class="face" id="face-a" alt="" referrerpolicy="no-referrer" hidden>
-              <div class="hud-meta"><span class="hud-name" id="hud-a"></span><span class="hud-rec" id="hud-a-rec"></span></div>
+      <div class="arena-section" id="arena">
+        <div class="stage" id="stage">
+          <div class="stage-view">
+            <div class="arena-3d" id="arena-3d"></div>
+            <svg id="arena-svg" viewBox="-260 -210 520 280" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Animated fight between the two selected fighters" hidden>
+              <g transform="translate(0, 10) scale(1.5)">
+                <ellipse class="mat" cx="0" cy="6" rx="168" ry="22"></ellipse>
+                <g id="fighters"></g>
+              </g>
+            </svg>
+            <div class="vignette" aria-hidden="true"></div>
+
+            <div class="hud">
+              <div class="hud-corner hud-a">
+                <div class="hud-plate">
+                  <img class="face" id="face-a" alt="" referrerpolicy="no-referrer" hidden>
+                  <div class="hud-meta"><span class="hud-name" id="hud-a"></span><span class="hud-rec" id="hud-a-rec"></span></div>
+                </div>
+                <div class="hp" id="hp-wrap-a" role="meter" aria-label="Blue corner health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                  <span class="hp-val" id="hp-val-a">100</span>
+                  <div class="hp-track"><div class="hp-ghost" id="hp-ghost-a"></div><div class="hp-fill" id="hp-a"></div><div class="hp-ticks"></div></div>
+                </div>
+              </div>
+              <div class="hud-clock"><span id="hud-round">Round 1</span><strong id="hud-time">5:00</strong><em id="hud-phase" class="hud-phase">Feeling each other out</em></div>
+              <div class="hud-corner hud-b">
+                <div class="hud-plate">
+                  <img class="face" id="face-b" alt="" referrerpolicy="no-referrer" hidden>
+                  <div class="hud-meta"><span class="hud-name" id="hud-b"></span><span class="hud-rec" id="hud-b-rec"></span></div>
+                </div>
+                <div class="hp" id="hp-wrap-b" role="meter" aria-label="Red corner health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+                  <span class="hp-val" id="hp-val-b">100</span>
+                  <div class="hp-track"><div class="hp-ghost" id="hp-ghost-b"></div><div class="hp-fill" id="hp-b"></div><div class="hp-ticks"></div></div>
+                </div>
+              </div>
             </div>
-            <div class="hp" id="hp-wrap-a" role="meter" aria-label="Blue corner health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-              <div class="hp-track"><div class="hp-ghost" id="hp-ghost-a"></div><div class="hp-fill" id="hp-a"></div><div class="hp-ticks"></div></div>
-              <span class="hp-val" id="hp-val-a">100</span>
+
+            <div class="flash" id="flash"></div>
+            <ol class="ticker" id="ticker" aria-live="polite"></ol>
+            <div class="result" id="result" hidden>
+              <img class="face face-lg" id="result-face" alt="" referrerpolicy="no-referrer" hidden>
+              <p class="result-kicker" id="result-kicker"></p>
+              <h3 id="result-title"></h3>
+              <p id="result-detail"></p>
+              <div class="result-actions">
+                <button type="button" class="btn btn-primary" id="result-watch">Watch it again</button>
+                <button type="button" class="btn" id="result-again">New fight</button>
+              </div>
             </div>
           </div>
-          <div class="hud-clock"><span id="hud-round">Round 1</span><strong id="hud-time">5:00</strong><em id="hud-phase">Feeling each other out</em></div>
-          <div class="hud-corner hud-b">
-            <div class="hud-who">
-              <img class="face" id="face-b" alt="" referrerpolicy="no-referrer" hidden>
-              <div class="hud-meta"><span class="hud-name" id="hud-b"></span><span class="hud-rec" id="hud-b-rec"></span></div>
+
+          <div class="live">
+            <div class="live-head"><span>Chances from here</span><span class="live-hint">updates every exchange</span></div>
+            <div class="live-bar" id="live-bar">
+              <div class="seg-a" id="live-a"><span></span></div>
+              <div class="seg-j" id="live-j"><span></span></div>
+              <div class="seg-b" id="live-b"><span></span></div>
             </div>
-            <div class="hp" id="hp-wrap-b" role="meter" aria-label="Red corner health" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
-              <div class="hp-track"><div class="hp-ghost" id="hp-ghost-b"></div><div class="hp-fill" id="hp-b"></div><div class="hp-ticks"></div></div>
-              <span class="hp-val" id="hp-val-b">100</span>
-            </div>
+            <div class="live-legend"><span id="live-a-label"></span><span>Goes to the judges</span><span id="live-b-label"></span></div>
           </div>
         </div>
-        <svg id="arena-svg" viewBox="-260 -210 520 280" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Animated fight between the two selected fighters">
-          <g transform="translate(0, 10) scale(1.5)">
-            <ellipse class="mat" cx="0" cy="6" rx="168" ry="22"></ellipse>
-            <g id="fighters"></g>
-          </g>
-        </svg>
-        <div class="flash" id="flash"></div>
-        <ol class="ticker" id="ticker" aria-live="polite"></ol>
-        <div class="result" id="result" hidden>
-          <img class="face face-lg" id="result-face" alt="" referrerpolicy="no-referrer" hidden>
-          <p class="result-kicker" id="result-kicker"></p>
-          <h3 id="result-title"></h3>
-          <p id="result-detail"></p>
-          <button type="button" class="btn" id="result-watch">Watch it again</button>
-          <button type="button" class="btn" id="result-again">New fight</button>
-        </div>
-        <div class="live">
-          <div class="live-head"><span>Chances from here</span><span class="live-hint">updates every exchange</span></div>
-          <div class="live-bar" id="live-bar">
-            <div class="seg-a" id="live-a"><span></span></div>
-            <div class="seg-j" id="live-j"><span></span></div>
-            <div class="seg-b" id="live-b"><span></span></div>
+
+        <div class="controls">
+          <button type="button" class="btn btn-primary" id="btn-play">Fight</button>
+          <button type="button" class="btn" id="btn-restart">Restart</button>
+          <div class="seg speed" role="group" aria-label="Speed">
+            <button type="button" data-speed="1" class="is-on">1&times;</button>
+            <button type="button" data-speed="2">2&times;</button>
+            <button type="button" data-speed="5">5&times;</button>
           </div>
-          <div class="live-legend"><span id="live-a-label"></span><span>Goes to the judges</span><span id="live-b-label"></span></div>
         </div>
       </div>
 
-      <div class="controls">
-        <button type="button" class="btn btn-primary" id="btn-play">Fight</button>
-        <button type="button" class="btn" id="btn-restart">Restart</button>
-        <div class="seg speed" role="group" aria-label="Speed">
-          <button type="button" data-speed="1" class="is-on">1&times;</button>
-          <button type="button" data-speed="2">2&times;</button>
-          <button type="button" data-speed="5">5&times;</button>
+      <section class="last-fight panel" id="last-fight" hidden>
+        <header class="panel-h"><span>Last fight</span><small id="last-title">Watch it again</small></header>
+        <div class="panel-b">
+          <p class="sub" id="last-lede"></p>
+          <div class="last-body">
+            <div class="last-card" id="last-card"></div>
+            <ol class="last-log" id="last-log"></ol>
+          </div>
+          <div class="controls">
+            <button type="button" class="btn btn-primary" id="btn-watch-again">Watch it again</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="breakdown" aria-label="Matchup breakdown">
+        <div class="card panel odds-card">
+          <header class="panel-h"><h2>Who wins</h2></header>
+          <div class="panel-b">
+            <div class="odds">
+              <div class="odds-side odds-a"><span class="odds-name" id="odds-a-name"></span><strong id="odds-a"></strong></div>
+              <div class="odds-side odds-b"><span class="odds-name" id="odds-b-name"></span><strong id="odds-b"></strong></div>
+            </div>
+            <div class="odds-bar"><div id="odds-bar-a"></div><div id="odds-bar-b"></div></div>
+            <p class="note" id="odds-note"></p>
+          </div>
+        </div>
+
+        <div class="card panel ends-card">
+          <header class="panel-h"><h2>How it ends</h2><small>if they fought 100 times</small></header>
+          <div class="panel-b">
+            <div class="dots" id="dots"></div>
+            <ul class="legend" id="ends-legend"></ul>
+          </div>
+        </div>
+
+        <div class="card panel when-card">
+          <header class="panel-h"><h2>When it ends</h2></header>
+          <div class="panel-b"><div class="rounds-chart" id="rounds-chart"></div></div>
+        </div>
+
+        <div class="card panel where-card">
+          <header class="panel-h"><h2>Where the fight happens</h2></header>
+          <div class="panel-b">
+            <div class="where-bar" id="where-bar"></div>
+            <ul class="legend" id="where-legend"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="tape panel" aria-label="Tale of the tape">
+        <header class="panel-h panel-h-center"><h2>Tale of the tape</h2></header>
+        <div class="tape-body">
+          <div class="tape-side tape-a" id="tape-a"></div>
+          <div class="tape-mid"><div class="butterfly" id="butterfly"></div></div>
+          <div class="tape-side tape-b" id="tape-b"></div>
+        </div>
+      </section>
+
+      <section class="matchmaker" id="matchmaker" hidden>
+        <div class="section-head">
+          <p class="kicker">Matchmaker</p>
+          <h2>Fights worth making</h2>
+        </div>
+        <div class="chips" id="mm-divisions"></div>
+        <div class="mm-grid" id="mm-grid"></div>
+      </section>
+    </section>
+
+    <!-- ============ MODEL + RECORD ============ -->
+    <section class="view view-model" data-view="model" id="model" aria-label="The model and its track record" hidden>
+      <div class="view-head">
+        <div>
+          <p class="kicker kicker-red">The model</p>
+          <h2>A chain, then the fights it never saw</h2>
+          <p id="record-lede"></p>
+          <p class="note">This holdout is about UFC fighters. It is not a test of the Indian scouting map.</p>
         </div>
       </div>
-    </section>
 
-    <section class="last-fight" id="last-fight" hidden>
+      <div class="board" id="record-tiles"></div>
+
       <div class="section-head">
-        <p class="kicker">Last fight</p>
-        <h2 id="last-title">Watch it again</h2>
-        <p id="last-lede"></p>
+        <p class="kicker">The cage, as states</p>
+        <h2>Eight places a fight can be</h2>
+        <p>White states are still being fought. Blue ends it for the fighter in the blue corner, red for the other. A fight that reaches the horn is the chain still sitting in a white state.</p>
       </div>
-      <div class="last-body">
-        <div class="last-card" id="last-card"></div>
-        <ol class="last-log" id="last-log"></ol>
-      </div>
-      <div class="controls">
-        <button type="button" class="btn btn-primary" id="btn-watch-again">Watch it again</button>
-      </div>
-    </section>
 
-    <section class="breakdown" aria-label="Matchup breakdown">
-      <div class="card odds-card">
-        <h2>Who wins</h2>
-        <div class="odds">
-          <div class="odds-side odds-a"><span class="odds-name" id="odds-a-name"></span><strong id="odds-a"></strong></div>
-          <div class="odds-side odds-b"><span class="odds-name" id="odds-b-name"></span><strong id="odds-b"></strong></div>
+      <div class="panel chain-panel">
+        <header class="panel-h"><span>The chain</span><small>Steps every five seconds</small></header>
+        <div class="panel-b">
+          <div class="chain-scroll">
+            <svg class="chain-svg" viewBox="0 0 1160 400" role="img" aria-label="Fight chain. Standing exchanges with the clinch. Takedowns move to the ground. A sweep flips who is on top. Knockouts and submissions end the fight. Anything still open at the horn goes to the judges.">
+              <defs>
+                <marker id="chain-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M1 1.6 L8 5 L1 8.4" fill="none" stroke="#8b93a0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </marker>
+              </defs>
+
+              <rect class="zone" x="8" y="8" width="280" height="300" rx="12"/>
+              <rect class="zone" x="400" y="8" width="280" height="300" rx="12"/>
+              <rect class="zone" x="792" y="8" width="360" height="300" rx="12"/>
+              <text class="zone-label" x="24" y="34">STANDING</text>
+              <text class="zone-label" x="416" y="34">GROUND</text>
+              <text class="zone-label" x="808" y="34">OVER</text>
+
+              <g class="nd">
+                <rect x="32" y="56" width="232" height="76" rx="8"/>
+                <text x="148" y="90" text-anchor="middle">Distance</text>
+                <text class="sub" x="148" y="112" text-anchor="middle">on the feet</text>
+              </g>
+              <g class="nd">
+                <rect x="32" y="196" width="232" height="76" rx="8"/>
+                <text x="148" y="230" text-anchor="middle">Clinch</text>
+                <text class="sub" x="148" y="252" text-anchor="middle">tied up, about 25 seconds</text>
+              </g>
+              <line class="arr" x1="148" y1="136" x2="148" y2="192" marker-start="url(#chain-arr)" marker-end="url(#chain-arr)"/>
+              <text class="link-label" x="162" y="170">clinch</text>
+
+              <g class="nd nd-a">
+                <rect x="424" y="56" width="232" height="76" rx="8"/>
+                <text x="540" y="90" text-anchor="middle">A on top</text>
+                <text class="sub" x="540" y="112" text-anchor="middle">ground control</text>
+              </g>
+              <g class="nd nd-b">
+                <rect x="424" y="196" width="232" height="76" rx="8"/>
+                <text x="540" y="230" text-anchor="middle">B on top</text>
+                <text class="sub" x="540" y="252" text-anchor="middle">ground control</text>
+              </g>
+              <line class="arr" x1="540" y1="136" x2="540" y2="192" marker-start="url(#chain-arr)" marker-end="url(#chain-arr)"/>
+              <text class="link-label" x="554" y="170">sweep</text>
+
+              <line class="arr" x1="300" y1="168" x2="388" y2="168" marker-end="url(#chain-arr)"/>
+              <text class="gutter" x="344" y="154" text-anchor="middle">takedown</text>
+              <line class="arr" x1="692" y1="168" x2="780" y2="168" marker-end="url(#chain-arr)"/>
+              <text class="gutter" x="736" y="154" text-anchor="middle">finish</text>
+
+              <g class="nd nd-a">
+                <rect x="810" y="62" width="156" height="78" rx="8"/>
+                <text x="888" y="96" text-anchor="middle">A by KO</text>
+                <text class="sub" x="888" y="118" text-anchor="middle">ends it</text>
+              </g>
+              <g class="nd nd-a">
+                <rect x="978" y="62" width="156" height="78" rx="8"/>
+                <text x="1056" y="96" text-anchor="middle">A by sub</text>
+                <text class="sub" x="1056" y="118" text-anchor="middle">ends it</text>
+              </g>
+              <g class="nd nd-b">
+                <rect x="810" y="198" width="156" height="78" rx="8"/>
+                <text x="888" y="232" text-anchor="middle">B by KO</text>
+                <text class="sub" x="888" y="254" text-anchor="middle">ends it</text>
+              </g>
+              <g class="nd nd-b">
+                <rect x="978" y="198" width="156" height="78" rx="8"/>
+                <text x="1056" y="232" text-anchor="middle">B by sub</text>
+                <text class="sub" x="1056" y="254" text-anchor="middle">ends it</text>
+              </g>
+
+              <g class="nd nd-dec">
+                <rect x="8" y="320" width="1144" height="68" rx="12"/>
+                <text x="580" y="348" text-anchor="middle">Decision</text>
+                <text class="sub" x="580" y="370" text-anchor="middle">Still in a white state at the horn. Strikes landed and time on top pick the winner.</text>
+              </g>
+            </svg>
+          </div>
+          <ul class="chain-key">
+            <li><b>Clinch</b> leaves at 2.4 per minute</li>
+            <li><b>Takedown</b> from distance or the clinch</li>
+            <li><b>Sweep</b> flips who is on top</li>
+            <li><b>Finish</b> is a knockout or a submission</li>
+            <li><b>Decision</b> is whatever is still open</li>
+          </ul>
         </div>
-        <div class="odds-bar"><div id="odds-bar-a"></div><div id="odds-bar-b"></div></div>
-        <p class="note" id="odds-note"></p>
       </div>
 
-      <div class="card ends-card">
-        <h2>How it ends</h2>
-        <p class="sub">If they fought 100 times</p>
-        <div class="dots" id="dots"></div>
-        <ul class="legend" id="ends-legend"></ul>
-      </div>
+      <ol class="steps">
+        <li>
+          <span class="step-n">1</span>
+          <div>
+            <h3>A style picks a cohort</h3>
+            <p>A discipline is not a rate. It selects UFC fighters who started from that kind of base, and keeps the rest of their game.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">2</span>
+          <div>
+            <h3>Thin histories shrink</h3>
+            <p>Few minutes in a position, and the rate is pulled toward the league.</p>
+            <p class="step-eq">\(\hat\lambda = (c + \lambda m_0)/(t + m_0)\)</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">3</span>
+          <div>
+            <h3>Two fighters multiply</h3>
+            <p>What A does, times what B allows, over the league base. A puncher against a glass jaw is more than either rate.</p>
+            <p class="step-eq">\(\lambda_{A\to B} = \lambda^{\mathrm{off}}_A \cdot \lambda^{\mathrm{vuln}}_B / \lambda\)</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">4</span>
+          <div>
+            <h3>Clocks, every five seconds</h3>
+            <p>From each state, exponential clocks race. The step is that race’s exact one-step law.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">5</span>
+          <div>
+            <h3>The horn is a decision</h3>
+            <p>Finish mass, plus the chance nobody finishes times a judge’s call on strikes and control.</p>
+            <p class="step-eq">\(p_{\mathrm{raw}} = f_{A_{\mathrm{KO}}} + f_{A_{\mathrm{SUB}}} + d\cdot\sigma(z)\)</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">6</span>
+          <div>
+            <h3>Then the confidence shrinks</h3>
+            <p>The shape of the chain stays. Certainty is pulled toward a coin, \(\alpha \approx 0.49\). Profiles freeze on 1 January 2025.</p>
+            <p class="step-eq">\(p = \sigma(\alpha\cdot\mathrm{logit}(p_{\mathrm{raw}}))\)</p>
+          </div>
+        </li>
+      </ol>
 
-      <div class="card when-card">
-        <h2>When it ends</h2>
-        <div class="rounds-chart" id="rounds-chart"></div>
-      </div>
-
-      <div class="card where-card">
-        <h2>Where the fight happens</h2>
-        <div class="where-bar" id="where-bar"></div>
-        <ul class="legend" id="where-legend"></ul>
-      </div>
-    </section>
-
-    <section class="tape" aria-label="Tale of the tape">
-      <div class="tape-side tape-a" id="tape-a"></div>
-      <div class="tape-mid">
-        <h2>Tale of the tape</h2>
-        <div class="butterfly" id="butterfly"></div>
-      </div>
-      <div class="tape-side tape-b" id="tape-b"></div>
-    </section>
-
-    <section class="matchmaker" id="matchmaker" hidden>
       <div class="section-head">
-        <p class="kicker">Matchmaker</p>
-        <h2>Fights worth making</h2>
-        <p>Among each division's top contenders, these pairings are the closest calls with the most action, skipping anyone who has met in the last two years.</p>
+        <p class="kicker">From the akhara to a rate card</p>
+        <h2>Four UFC cohorts</h2>
+        <p>There is no kushti, kalari, or silambam bout file here. A discipline contributes a foundation. The card is the full rate vector of UFC fighters who started in that kind of base and then learned the other arts.</p>
       </div>
-      <div class="chips" id="mm-divisions"></div>
-      <div class="mm-grid" id="mm-grid"></div>
-    </section>
 
-    <section class="record" id="record">
-      <div class="section-head">
-        <p class="kicker">Track record</p>
-        <h2>The chain, tested on UFC fights it never saw</h2>
-        <p id="record-lede"></p>
-        <p class="note">This holdout is about UFC fighters. It is not a test of the Indian scouting map.</p>
+      <div class="cohorts">
+        <article class="cohort">
+          <h3>Wrestler-first</h3>
+          <p>Top quarter of takedowns and of time on top. Striking and submissions stay on the card.</p>
+          <div class="disc-tags"><span>Kushti</span><span>Freestyle</span></div>
+          <p class="cohort-note">Kushti pins set top-exit to this cohort’s low end.</p>
+        </article>
+        <article class="cohort">
+          <h3>Striker-first</h3>
+          <p>Top quarter of standing strikes and knockdowns, with the wrestling those fighters actually have.</p>
+          <div class="disc-tags"><span>Boxing</span><span>Kickboxing</span><span>Kalaripayattu</span></div>
+          <p class="cohort-note">Boxing takes the hands, and this grappling as camp. Kalari is a shrunk striker card plus a small submission step.</p>
+        </article>
+        <article class="cohort">
+          <h3>Throw-first</h3>
+          <p>Top quarter of clinch share and takedowns.</p>
+          <div class="disc-tags"><span>Judo</span></div>
+        </article>
+        <article class="cohort">
+          <h3>Range-first</h3>
+          <p>Top quarter of time at distance, and a low clinch share.</p>
+          <div class="disc-tags"><span>Silambam</span></div>
+          <p class="cohort-note">Only distance is kept. The stick is not a jab.</p>
+        </article>
       </div>
-      <div class="record-grid">
-        <div class="card stat-tiles" id="record-tiles"></div>
-        <div class="card">
-          <h3>When it says 60%, does it mean 60%?</h3>
-          <div id="calib"></div>
+      <p class="map-note">Fewer than four fighters in a division, and that cohort falls back to the men’s or women’s pool. A named athlete contributes weight, sex, age, and a source. No medal is entered as a rate.</p>
+
+      <div class="kinds">
+        <article class="kind kind-m"><b>Measured</b><span>UFC per-minute rates, and the holdout above. Computed from fights before 2025.</span></article>
+        <article class="kind kind-i"><b>Inferred</b><span>A discipline mapped onto a cohort. Written in the roster. Not fitted to Indian results.</span></article>
+        <article class="kind kind-h"><b>Hypothetical</b><span>A slider re-runs the chain with one rate edited. A what-if, not a claim the athlete gains the skill.</span></article>
+      </div>
+
+      <div class="section-head">
+        <p class="kicker">The holdout</p>
+        <h2>When it says 60%, does it mean 60%?</h2>
+      </div>
+
+      <div class="proof-grid">
+        <div class="panel">
+          <header class="panel-h"><span>Stated chance against what happened</span></header>
+          <div class="panel-b" id="calib"></div>
         </div>
-        <div class="card titles-card">
-          <h3>Recent title fights</h3>
-          <ul class="titles" id="titles"></ul>
+        <div class="panel">
+          <header class="panel-h"><span>How the fight ended</span></header>
+          <div class="panel-b" id="method-vis"></div>
         </div>
       </div>
-      <div class="card metrics-card" id="metrics"></div>
-    </section>
 
-    <section class="math" id="assumptions">
-      <div class="section-head">
-        <p class="kicker">Assumptions</p>
-        <h2>How a style becomes rates</h2>
-        <p>There is no kushti, kalari, or silambam bout file in this project. The measured numbers are UFCStats, frozen before 1 January 2025. A discipline contributes a foundation. The rest of the card is the full rate vector of UFC fighters who started in that same kind of base and then learned the other arts. Jon Jones was a wrestler first; he also had boxing and jiu-jitsu. That is the pattern. He is not the template.</p>
-      </div>
-      <article class="math-block">
-        <h3>Three kinds of number</h3>
-        <p><strong>Measured.</strong> UFC per-minute rates and the holdout on this page. Computed from fights before 2025.</p>
-        <p><strong>Inferred.</strong> A discipline mapped onto a UFC cohort. Written in the roster file, not fitted to Indian results.</p>
-        <p><strong>Hypothetical.</strong> A slider. The chain is re-run with one rate edited. That is a what-if, not a claim the athlete will gain the skill.</p>
-      </article>
-      <article class="math-block">
-        <h3>The four UFC cohorts</h3>
-        <p>Inside each division, with at least eight minutes of cage time:</p>
-        <ul>
-          <li>Wrestler-first: top quarter of takedowns and of time on top. The card keeps their striking and submissions.</li>
-          <li>Striker-first: top quarter of standing strikes and knockdowns, with their real wrestling attached.</li>
-          <li>Judoka-like: top quarter of clinch share and takedowns.</li>
-          <li>Range-first: top quarter of time at distance and a low clinch share.</li>
-        </ul>
-        <p>If a division cohort has fewer than four fighters, the model falls back to the men’s or women’s pool.</p>
-      </article>
-      <article class="math-block">
-        <h3>The map</h3>
-        <p>Kushti and freestyle use the wrestler-first card. Kushti pins set top-exit to that cohort’s low end. Judo uses the throw-first card. Boxing uses striker-first hands and that cohort’s grappling as camp. Kickboxing uses the full striker-first card. Kalaripayattu empty hand is a shrunk striker card plus a small lock step for submissions. Silambam keeps only distance; the stick is not a jab. Named athletes contribute weight, sex, age, and a source URL. No medals are typed in as rates.</p>
-      </article>
-    </section>
-
-    <section class="math" id="math">
-      <div class="section-head">
-        <p class="kicker">The model</p>
-        <h2>The mathematics</h2>
-        <p>Every fighter is a vector of per-minute rates, shrunk toward the league. A matchup is a continuous-time Markov chain on eight states, stepped every five seconds. What follows is the model that is actually running above, not a sketch of a later one.</p>
+      <div class="panel titles-card">
+        <header class="panel-h"><span>Recent title fights</span></header>
+        <div class="panel-b"><ul class="titles" id="titles"></ul></div>
       </div>
 
+      <div class="panel live-card">
+        <header class="panel-h"><span>This matchup, as numbers</span><small>Updates with the two fighters in the arena</small></header>
+        <div class="panel-b" id="math-live"></div>
+      </div>
+
+      <details class="fold" id="math">
+        <summary>The equations</summary>
+        <div class="fold-b">
+      <section class="math math-assume" id="assumptions">
+        <article class="math-block">
+          <h3>Three kinds of number</h3>
+          <p><strong>Measured.</strong> UFC per-minute rates and the holdout on this page. Computed from fights before 2025.</p>
+          <p><strong>Inferred.</strong> A discipline mapped onto a UFC cohort. Written in the roster file, not fitted to Indian results.</p>
+          <p><strong>Hypothetical.</strong> A slider. The chain is re-run with one rate edited. That is a what-if, not a claim the athlete will gain the skill.</p>
+        </article>
+        <article class="math-block">
+          <h3>The four UFC cohorts</h3>
+          <p>Inside each division, with at least eight minutes of cage time:</p>
+          <ul>
+            <li>Wrestler-first: top quarter of takedowns and of time on top. The card keeps their striking and submissions.</li>
+            <li>Striker-first: top quarter of standing strikes and knockdowns, with their real wrestling attached.</li>
+            <li>Judoka-like: top quarter of clinch share and takedowns.</li>
+            <li>Range-first: top quarter of time at distance and a low clinch share.</li>
+          </ul>
+          <p>If a division cohort has fewer than four fighters, the model falls back to the men&rsquo;s or women&rsquo;s pool.</p>
+        </article>
+        <article class="math-block">
+          <h3>The map</h3>
+          <p>Kushti and freestyle use the wrestler-first card. Kushti pins set top-exit to that cohort&rsquo;s low end. Judo uses the throw-first card. Boxing uses striker-first hands and that cohort&rsquo;s grappling as camp. Kickboxing uses the full striker-first card. Kalaripayattu empty hand is a shrunk striker card plus a small lock step for submissions. Silambam keeps only distance; the stick is not a jab. Named athletes contribute weight, sex, age, and a source URL. No medals are typed in as rates.</p>
+        </article>
+      </section>
+          <div class="math">
       <article class="math-block">
         <h3>1. States</h3>
         <p>The chain lives on eight states. The first four are transient; the last four are absorbing finishes.</p>
@@ -364,6 +615,16 @@
         \]
         <p>Standing actions use \(m_0 = 15\) minutes (\(30\) for knockouts). Top and bottom use \(m_0 = 6\) (\(12\) for ground finishes). Every rate comes in an offensive version (what the fighter does) and a vulnerability version (what they concede).</p>
         <p>The rates on each fighter are: takedowns, clinch share, top exit, bottom exit, sweeps, standing KO, ground-and-pound KO, submissions, and strikes landed or absorbed standing and on the ground.</p>
+      </article>
+
+      <article class="math-block">
+        <h3>2a. Each fighter is a policy</h3>
+        <p>The chain does not choose a jab or a level change. That choice is a multinomial logistic model belonging to the fighter. There are four heads: distance (11 actions), clinch (5), top (4) and bottom (3). Each head has a bias and six weights. The inputs, centered so a typical fresh opponent is the origin, are the opponent’s striking, wrestling, submissions and durability, plus how hurt each fighter is.</p>
+        \[
+          \pi_f(a\mid x)=\mathrm{softmax}(b_f+W_f x)_a.
+        \]
+        <p>The bias \(b_f\) is the log of an action mix read off that fighter’s rates, so against a league-average undamaged opponent the policy reproduces the measured style. \(W_f\) is an interaction, and each column is scaled by the fighter’s own strength on that tool. A wrestler’s level-change weight against an opponent’s wrestling is large. A striker’s is near zero. Damage pushes the logit toward the fighter’s finishing tools.</p>
+        <p>That is 161 numbers per fighter. They are a closed-form map from the rate vector. They are not a network trained on footage, and they do not change the chain’s win chance. The chain still supplies how often something lands. The policy supplies which technique is thrown.</p>
       </article>
 
       <article class="math-block">
@@ -449,13 +710,16 @@
         \]
         <p>where closeness is \(1-|2p-1|\), finish is \(\sum f\), and stakes is how high the pair sits in that division’s Elo range. No name is used more than twice on the published card.</p>
       </article>
+          </div>
+        </div>
+      </details>
 
-      <article class="math-block">
-        <h3>This matchup, as numbers</h3>
-        <p>The matrices and rates below are the live chain for the two fighters in the arena. Change the corners and this block updates.</p>
-        <div id="math-live"></div>
-      </article>
+      <details class="fold">
+        <summary>Full scoring</summary>
+        <div class="fold-b metrics-card" id="metrics"></div>
+      </details>
     </section>
+
   </main>
 
   <footer class="foot">
@@ -463,12 +727,19 @@
     <p>FightChains is a scouting layer on that chain. Indian results are not in the fit. A project by <a href="https://aryamanchandra.in">Aryaman Chandra</a>.</p>
   </footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" crossorigin="anonymous"></script>
+  <script src="js/vendor-GLTFLoader.js"></script>
+  <script src="js/vendor-SkeletonUtils.js"></script>
+  <script src="js/tabs.js?v=5"></script>
   <script src="js/chain.js?v=3"></script>
-  <script src="js/figures.js?v=4"></script>
-  <script src="js/scout.js?v=3"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/policy.js?v=1"></script>
+  <script src="js/figures.js?v=8"></script>
+  <script src="js/figures3d.js?v=10"></script>
+  <script src="js/kushti.js?v=3"></script>
+  <script src="js/scout.js?v=16"></script>
+  <script src="js/app.js?v=25"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" crossorigin="anonymous"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" crossorigin="anonymous"
-    onload="renderMathInElement(document.getElementById('math'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script>
+    onload="renderMathInElement(document.getElementById('model'),{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],throwOnError:false})"></script>
 </body>
 </html>

@@ -13,7 +13,10 @@
 
   var POSES = {
     stance:    P(-45, 12, 2, [44, 150], [24, 160], [30, 6], [-28, -12]),
-    bounce:    P(-43, 16, 2, [50, 142], [28, 154], [36, 10], [-22, -8]),
+    // Same feet as stance — only torso/hands lift so idle swaps don't thrash the legs.
+    bounce:    P(-43, 16, 2, [50, 142], [28, 154], [30, 6], [-28, -12]),
+    walk:      P(-44, 14, 2, [52, 145], [22, 155], [38, 2], [-34, -16]),
+    walk2:     P(-44, 14, 2, [22, 155], [52, 145], [-34, -16], [38, 2]),
     jab:       P(-43, 24, -4, [98, 88], [20, 164], [44, 4], [-36, -18]),
     cross:     P(-41, 36, 2, [30, 156], [104, 86], [48, 8], [-42, -22]),
     hook:      P(-42, 28, 0, [82, 22], [22, 158], [40, 4], [-34, -16]),
@@ -27,6 +30,8 @@
     elbow:     P(-42, 16, 0, [96, 40], [28, 150], [16, 2], [-24, -8]),
     slip:      P(-44, -14, -32, [40, 150], [16, 162], [22, 2], [-30, -12]),
     check:     P(-44, 4, 2, [46, 146], [18, 158], [105, 15], [-20, -6]),
+    block:     P(-43, 6, 10, [62, 172], [46, 176], [28, 6], [-30, -14]),
+    stagger:   P(-36, -12, -22, [26, 118], [6, 128], [44, 34], [-6, -34]),
     level:     P(-30, 52, 8, [58, 80], [50, 70], [78, 8], [-46, -55]),
     wrestleStance: P(-36, 24, 4, [40, 120], [22, 130], [46, 14], [-40, -16]),
     throw:     P(-36, 48, 10, [124, 96], [108, 78], [36, 6], [8, -40]),
@@ -37,16 +42,22 @@
     clinch:    P(-44, 26, 4, [118, 78], [86, 54], [22, 2], [-32, -12]),
     knee:      P(-44, 20, 4, [118, 86], [90, 62], [8, 2], [76, -18]),
     clinchHit: P(-42, 8, -14, [106, 76], [74, 56], [18, -6], [-34, -16]),
+    // Ground wrestling: mount, side control, half guard, scramble.
     top:       P(-20, 62, 8, [74, 36], [52, 18], [16, -78], [6, -84]),
     topPosture:P(-26, 34, 2, [96, 78], [44, 16], [20, -80], [8, -86]),
     topRaise:  P(-24, 40, 0, [162, 172], [48, 16], [16, -78], [6, -84]),
     topPunch:  P(-15, 78, 16, [96, 8], [44, 14], [14, -74], [4, -80]),
     topElbow:  P(-18, 64, 10, [92, 28], [46, 14], [16, -76], [6, -82]),
     topSub:    P(-12, 88, 18, [112, 6], [96, 2], [26, -80], [6, -86]),
+    mount:     P(-16, 72, 10, [86, 24], [70, 12], [8, -88], [-4, -92]),
+    sideControl:P(-14, 58, 6, [118, 48], [42, 8], [34, -70], [-18, -96]),
+    halfGuard: P(-18, 48, 4, [88, 42], [56, 20], [42, -52], [8, -88]),
+    scramble:  P(-22, 28, 0, [72, 58], [96, 70], [68, -34], [-52, -72]),
     bottom:    P(-9, -86, -16, [128, 88], [114, 80], [112, 38], [100, 32]),
     bottomHit: P(-7, -96, -40, [158, 128], [150, 120], [98, 48], [88, 40]),
     bottomFrame:P(-10, -78, -6, [102, 70], [94, 64], [118, 34], [108, 28]),
     bottomShrimp:P(-12, -66, -10, [120, 96], [78, 50], [64, -24], [132, 46]),
+    bottomBridge:P(-14, -58, 8, [140, 110], [88, 44], [86, 12], [124, 54]),
     bottomTap: P(-8, -90, -26, [86, 50], [122, 96], [110, 38], [100, 32]),
     down:      P(-6, -92, -42, [-74, -98], [-54, -84], [88, 94], [80, 96]),
     rise:      P(-28, 30, 0, [44, 138], [22, 158], [76, -12], [-12, -92]),
@@ -95,7 +106,10 @@
     this.xFrom = this.x;
     if (x !== undefined) this.xTo = x;
     this.t0 = now; this.dur = Math.max(1, ms);
-    this.idle = name === 'stance' || name === 'bounce' || name === 'clinch' || name === 'wrestleStance';
+    this.name = typeof name === 'string' ? name : this.name;
+    this.idle = name === 'stance' || name === 'bounce' || name === 'clinch' || name === 'wrestleStance' ||
+      name === 'walk' || name === 'walk2' || name === 'top' || name === 'mount' || name === 'sideControl' ||
+      name === 'halfGuard' || name === 'bottom' || name === 'bottomFrame';
   };
 
   Figure.prototype.update = function (now) {
@@ -105,7 +119,11 @@
       this.pose[k] = this.from[k] + (this.to[k] - this.from[k]) * e;
     }
     this.x = this.xFrom + (this.xTo - this.xFrom) * e;
-    var bob = this.idle && t >= 1 ? Math.sin(now / 140 + this.face) * 1.7 : 0;
+    var ground = this.pose.y > -28;
+    var bob = 0;
+    if (this.idle && t >= 1) {
+      bob = ground ? Math.sin(now / 400 + this.face) * 0.35 : Math.sin(now / 180 + this.face) * 1.0;
+    }
     this.draw(bob);
   };
 
